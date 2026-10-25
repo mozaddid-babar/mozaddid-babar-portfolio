@@ -4,12 +4,15 @@ import {
   Download,
   FileText,
   Loader2,
-  ExternalLink
+  ExternalLink,
+  Github,
+  Globe
 } from 'lucide-react';
-import { PortfolioData, DEFAULT_SECTIONS, DEFAULT_CV_TITLES, SectionConfig } from '../types';
+import { PortfolioData, DEFAULT_SECTIONS, DEFAULT_CV_TITLES, SectionConfig, Certification } from '../types';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { replaceOklchInString, oklchToRgb } from '../utils/colorUtils';
+import { sortExperienceByDateDesc, getProjectType, shortUrl, buildCertCvLayout } from '../utils/cvOrdering';
 
 /**
  * Generates and downloads a pristine, professional PDF directly using jsPDF + html2canvas.
@@ -387,6 +390,56 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
     );
   };
 
+  // Small clickable icons for item links (projects, certifications), optionally followed by the short address for printed copies
+  const renderCvIconLinks = (
+    entries: ({ label: string; href: string; Icon: typeof Github } | null | undefined | false | '')[],
+    printUrls = false
+  ) => {
+    const links = entries.filter(Boolean) as { label: string; href: string; Icon: typeof Github }[];
+    if (links.length === 0) return null;
+    return (
+      <span className="font-normal ml-2">
+        {links.map(({ label, href, Icon }) => (
+          // Explicit stroke color so the icon keeps its color in the html2canvas PDF capture
+          <a
+            key={label}
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            title={label}
+            aria-label={label}
+            className="inline-block whitespace-nowrap mr-1.5 text-[12.5px] text-[#1e40af] hover:opacity-70"
+          >
+            <Icon color="#1e40af" strokeWidth={2} className="inline-block w-[14px] h-[14px] align-[-2px]" />
+            {printUrls && <span className="ml-0.5">{shortUrl(href)}</span>}
+          </a>
+        ))}
+      </span>
+    );
+  };
+
+  // One certification line: result first when set ("Honorable Mention — ICPC …, ICPC"), then ID, verify link and date
+  const renderCertCvLine = (c: Certification) => {
+    const showResult = !!c.result?.trim() && c.resultShowInCv !== false;
+    return (
+      <div key={c.id} className="cv-item-block flex justify-between items-baseline">
+        <span>
+          {showResult
+            ? <><strong className="text-black">{c.result}</strong> — {c.title}, {c.issuer}</>
+            : <><strong className="text-black">{c.title}</strong> — {c.issuer}</>}
+          {c.credentialId && c.credentialIdShowInCv && (
+            <span className="text-[12.5px] text-[#475569]"> · ID: {c.credentialId}</span>
+          )}
+          {/* Verify link appears in the CV unless switched off in Admin → Certifications */}
+          {renderCvIconLinks([
+            c.credentialUrl && c.credentialUrlShowInCv !== false ? { label: 'Verify credential', href: c.credentialUrl, Icon: ExternalLink } : null
+          ], !!c.cvPrintLinkUrl)}
+        </span>
+        <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{c.date}</span>
+      </div>
+    );
+  };
+
   // Helper to render section headings perfectly centered vertically between two horizontal lines
   const renderSectionHeading = (title: string) => (
     <h2
@@ -424,7 +477,10 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
   };
 
   // Calculate research impact metrics from active publications
-  const allCvPubs = (data.publications || []).filter(p => p.showInCv !== false);
+  // Most cited first within each group (journal, conference, other); ties go to the newer paper
+  const allCvPubs = (data.publications || [])
+    .filter(p => p.showInCv !== false)
+    .sort((a, b) => ((b.citations || 0) - (a.citations || 0)) || ((b.year || 0) - (a.year || 0)));
   const journalPubs = allCvPubs.filter(p => p.category === 'Journal');
   const conferencePubs = allCvPubs.filter(p => p.category === 'Conference');
   const preprintPubs = allCvPubs.filter(p => p.category !== 'Journal' && p.category !== 'Conference');
@@ -477,75 +533,41 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
     seenTypes.add('phone');
   }
 
-  // 2. Academic Profiles & Social Handles
+  // 2. Academic Profiles & Social Handles: shown as short clickable names in one row
+  const profileLinks: { label: string; href: string }[] = [];
+  const profileLabel = (platform: string) => {
+    const pLower = platform.toLowerCase().trim();
+    if (pLower.includes('website') || pLower.includes('profile link') || pLower.includes('portfolio')) return 'Portfolio';
+    if (pLower.includes('scholar')) return 'Google Scholar';
+    if (pLower.includes('orcid')) return 'ORCID';
+    if (pLower.includes('linkedin')) return 'LinkedIn';
+    if (pLower.includes('github')) return 'GitHub';
+    if (pLower.includes('researchgate')) return 'ResearchGate';
+    return platform.trim();
+  };
+  const addProfileLink = (label: string, url: string) => {
+    const href = label === 'ORCID' && !url.startsWith('http') ? `https://orcid.org/${url}` : url;
+    if (!profileLinks.some(l => l.label === label)) profileLinks.push({ label, href });
+  };
+
   if (profile.socialLinks && profile.socialLinks.length > 0) {
     profile.socialLinks.forEach(item => {
       if (!item.url || !item.url.trim() || item.showInCv === false) {
         return;
       }
-
-      const pLower = item.platform.toLowerCase().trim();
-      let label = item.platform;
-      let displayNode: React.ReactNode;
-
-      if (pLower.includes('website') || pLower.includes('profile link') || pLower.includes('portfolio')) {
-        label = 'Profile link';
-        displayNode = <a href={item.url} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">{item.url}</a>;
-      } else if (pLower.includes('scholar')) {
-        label = 'Google Scholar';
-        displayNode = <a href={item.url} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">Scholar Profile</a>;
-      } else if (pLower.includes('orcid')) {
-        label = 'ORCID';
-        const orcidHref = item.url.startsWith('http') ? item.url : `https://orcid.org/${item.url}`;
-        displayNode = <a href={orcidHref} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">{item.url.replace(/^https?:\/\/orcid\.org\//, '')}</a>;
-      } else if (pLower.includes('linkedin')) {
-        label = 'LinkedIn';
-        displayNode = <a href={item.url} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">LinkedIn Profile</a>;
-      } else if (pLower.includes('github')) {
-        label = 'GitHub';
-        displayNode = <a href={item.url} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">GitHub Profile</a>;
-      } else if (pLower.includes('researchgate')) {
-        label = 'ResearchGate';
-        displayNode = <a href={item.url} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">ResearchGate Profile</a>;
-      } else {
-        label = item.platform;
-        displayNode = <a href={item.url} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">{item.url.replace(/^https?:\/\/(www\.)?/, '')}</a>;
-      }
-
-      contactLinks.push({
-        label,
-        value: displayNode
-      });
+      addProfileLink(profileLabel(item.platform), item.url.trim());
     });
   }
 
-  // 3. Fallback contact accounts
+  // 3. Fallback contact accounts (only for platforms with no entry in Social Handles,
+  // so an entry switched off for the CV stays hidden)
+  const listedPlatforms = (profile.socialLinks || []).map(item => item.platform.toLowerCase());
+  const isListed = (key: string) => listedPlatforms.some(p => p.includes(key));
   if (profile.social) {
-    if (profile.social.linkedin && !contactLinks.some(l => l.label === 'LinkedIn')) {
-      contactLinks.push({
-        label: 'LinkedIn',
-        value: <a href={profile.social.linkedin} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">LinkedIn Profile</a>
-      });
-    }
-    if (profile.social.github && !contactLinks.some(l => l.label === 'GitHub')) {
-      contactLinks.push({
-        label: 'GitHub',
-        value: <a href={profile.social.github} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">GitHub Profile</a>
-      });
-    }
-    if (profile.social.scholar && !contactLinks.some(l => l.label === 'Google Scholar')) {
-      contactLinks.push({
-        label: 'Google Scholar',
-        value: <a href={profile.social.scholar} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">Scholar Profile</a>
-      });
-    }
-    if (profile.social.orcid && !contactLinks.some(l => l.label === 'ORCID')) {
-      const orcidHref = profile.social.orcid.startsWith('http') ? profile.social.orcid : `https://orcid.org/${profile.social.orcid}`;
-      contactLinks.push({
-        label: 'ORCID',
-        value: <a href={orcidHref} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">{profile.social.orcid.replace(/^https?:\/\/orcid\.org\//, '')}</a>
-      });
-    }
+    if (profile.social.linkedin && !isListed('linkedin')) addProfileLink('LinkedIn', profile.social.linkedin);
+    if (profile.social.github && !isListed('github')) addProfileLink('GitHub', profile.social.github);
+    if (profile.social.scholar && !isListed('scholar')) addProfileLink('Google Scholar', profile.social.scholar);
+    if (profile.social.orcid && !isListed('orcid')) addProfileLink('ORCID', profile.social.orcid);
   }
 
   // 4. Custom Contact Channels
@@ -615,6 +637,16 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
               </div>
             ))}
           </div>
+          {profileLinks.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-baseline text-left">
+              {profileLinks.map((link, idx) => (
+                <React.Fragment key={link.label}>
+                  {idx > 0 && <span className="mx-2 text-[#64748b]">•</span>}
+                  <a href={link.href} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline whitespace-nowrap">{link.label}</a>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
           {addressText && (
             <div className="mt-1.5 pt-1.5 border-t border-[#e2e8f0] text-left flex items-baseline gap-1.5">
               <span className="font-bold text-black whitespace-nowrap">Address:</span>
@@ -751,7 +783,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                       <div key={edu.id} className="cv-item-block">
                         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline font-bold text-black">
                           <span>{edu.institution}{edu.location ? `, ${edu.location}` : ''}</span>
-                          <span className="font-normal text-[13.5px]">{edu.year}</span>
+                          <span className="font-normal text-[13.5px] sm:ml-4 shrink-0 whitespace-nowrap">{edu.year}</span>
                         </div>
                         <div className="font-bold text-black">
                           {edu.degree}{edu.department ? ` in ${edu.department}` : ''}
@@ -778,7 +810,8 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
             // 4. PROFESSIONAL EXPERIENCES & EDUCATION
             case 'experience': {
               const edus = (data.education || []).filter(e => e.showInCv !== false);
-              const exps = (data.experience || []).filter(e => e.showInCv !== false);
+              // Latest work first, regardless of the order saved in Admin
+              const exps = sortExperienceByDateDesc((data.experience || []).filter(e => e.showInCv !== false));
               const hasSeparateEduSection = cvSections.some(s => s.id === 'education');
 
               if (exps.length === 0 && (hasSeparateEduSection || edus.length === 0)) return null;
@@ -794,7 +827,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                           <div key={edu.id} className="cv-item-block">
                             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline font-bold text-black">
                               <span>{edu.institution}{edu.location ? `, ${edu.location}` : ''}</span>
-                              <span className="font-normal text-[13.5px]">{edu.year}</span>
+                              <span className="font-normal text-[13.5px] sm:ml-4 shrink-0 whitespace-nowrap">{edu.year}</span>
                             </div>
                             <div className="font-bold text-black">
                               {edu.degree}{edu.department ? ` in ${edu.department}` : ''}
@@ -818,7 +851,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                           <div key={exp.id} className="cv-item-block">
                             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline font-bold text-black">
                               <span>{exp.role}</span>
-                              <span className="font-normal text-[13.5px]">{exp.period}</span>
+                              <span className="font-normal text-[13.5px] sm:ml-4 shrink-0 whitespace-nowrap">{exp.period}</span>
                             </div>
                             <div className="text-black">
                               {exp.organization}{exp.department ? `, ${exp.department}` : ''}{exp.location ? `, ${exp.location}` : ''}
@@ -853,27 +886,71 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
             case 'projects': {
               const projs = (data.projects || []).filter(p => p.showInCv !== false);
               if (projs.length === 0) return null;
+              // Research Projects come first, then Technical Projects, each under its own sub-heading
+              const projectGroups = [
+                { key: 'research', label: 'Research Projects:', items: projs.filter(p => getProjectType(p) === 'research') },
+                { key: 'technical', label: 'Technical Projects:', items: projs.filter(p => getProjectType(p) === 'technical') }
+              ].filter(g => g.items.length > 0);
               return (
                 <div key={sec.id} className="cv-section-block">
                   {renderSectionHeading(getSectionCvHeading(sec, 'projects'))}
-                  <div className="space-y-3.5 font-serif text-[14px] text-black">
-                    {projs.map(p => (
-                      <div key={p.id} className="cv-item-block">
-                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline font-bold text-black">
-                          <span>{p.title}</span>
-                          {p.date && <span className="font-normal text-[13.5px]">{p.date}</span>}
-                        </div>
-                        <p className="mt-0.5 leading-[1.6] text-left">
-                          {p.description}
-                        </p>
-                        {p.technologies && p.technologies.length > 0 && (
-                          <div className="mt-0.5 text-[12.5px] text-[#334155]">
-                            <span className="font-semibold">Technologies:</span> {p.technologies.join(', ')}
+                  {projectGroups.map(group => (
+                    <div key={group.key} className="mb-3.5">
+                      <h3 className="font-serif font-bold text-[14px] text-black mb-1.5">
+                        {group.label}
+                      </h3>
+                      <div className="space-y-3.5 font-serif text-[14px] text-black">
+                        {group.items.map(p => (
+                          <div key={p.id} className="cv-item-block">
+                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline font-bold text-black">
+                              <span>
+                                {p.title}
+                                {/* Project links appear in the CV only when switched on in Admin → Projects */}
+                                {renderCvIconLinks([
+                                  p.githubUrl && p.githubShowInCv ? { label: 'GitHub', href: p.githubUrl, Icon: Github } : null,
+                                  p.liveUrl && p.liveShowInCv ? { label: 'Live Demo', href: p.liveUrl, Icon: Globe } : null
+                                ], !!p.cvPrintLinkUrls)}
+                              </span>
+                              {p.date && p.dateShowInCv !== false && <span className="font-normal text-[13.5px] sm:ml-4 shrink-0 whitespace-nowrap">{p.date}</span>}
+                            </div>
+                            {p.role && p.roleShowInCv !== false && (
+                              <div className="text-[13.5px] text-[#334155]">{p.role}</div>
+                            )}
+                            <p className="mt-0.5 leading-[1.6] text-left">
+                              {p.description}
+                            </p>
+                            {p.highlights && p.highlights.length > 0 && p.highlightsShowInCv !== false && (
+                              <ul className="list-disc list-outside ml-5 mt-0.5 space-y-0.5 leading-[1.6] text-left">
+                                {p.highlights.map((h, i) => <li key={i}>{h}</li>)}
+                              </ul>
+                            )}
+                            {(() => {
+                              const pub = p.publicationShowInCv !== false && p.relatedPublicationId
+                                ? (data.publications || []).find(x => x.id === p.relatedPublicationId)
+                                : undefined;
+                              if (!pub) return null;
+                              const pubHref = pub.doi ? (pub.doi.startsWith('http') ? pub.doi : `https://doi.org/${pub.doi}`) : pub.link;
+                              const isPublished = pub.category === 'Journal' || pub.category === 'Conference' || pub.category === 'Book Chapter' || pub.category === 'Workshop';
+                              return (
+                                <div className="mt-0.5 text-[13.5px] leading-[1.6] text-left">
+                                  → {isPublished ? 'Published in' : `${pub.category}:`}{' '}
+                                  {pubHref
+                                    ? <a href={pubHref} target="_blank" rel="noreferrer" className="text-[#1e40af] hover:underline">{pub.venue}</a>
+                                    : <span>{pub.venue}</span>}
+                                  {' '}({pub.year})
+                                </div>
+                              );
+                            })()}
+                            {p.technologies && p.technologies.length > 0 && p.technologiesShowInCv !== false && (
+                              <div className="mt-0.5 text-[12.5px] text-[#475569]">
+                                <span className="font-semibold">Technologies:</span> {p.technologies.join(', ')}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               );
             }
@@ -913,7 +990,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                       <div key={a.id} className="cv-item-block">
                         <div className="flex justify-between items-baseline">
                           <span><span className="font-bold">{a.title}</span>{a.issuer ? `, ${a.issuer}` : ''}</span>
-                          {a.date && <span className="text-[13.5px] ml-4">{a.date}</span>}
+                          {a.date && <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{a.date}</span>}
                         </div>
                         {a.description && <p className="mt-0.5 leading-[1.5] text-[#1e293b] text-left">{a.description}</p>}
                       </div>
@@ -926,7 +1003,10 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
             // 8. KEY ACHIEVEMENTS
             case 'achievements': {
               const achs = (data.achievements || []).filter(a => a.showInCv !== false);
-              if (achs.length === 0) return null;
+              // Certification categories moved here in Admin → Certifications → CV Layout (e.g. Competitions)
+              const certSec = sections.find(s => s.id === 'certifications');
+              const { achievementCerts } = buildCertCvLayout((data.certifications || []).filter(c => c.showInCv !== false), certSec);
+              if (achs.length === 0 && achievementCerts.length === 0) return null;
               return (
                 <div key={sec.id} className="cv-section-block">
                   {renderSectionHeading(getSectionCvHeading(sec, 'achievements'))}
@@ -935,11 +1015,16 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                       <div key={a.id} className="cv-item-block">
                         <div className="flex justify-between items-baseline">
                           <span><span className="font-bold">{a.title}</span>{a.organization ? `, ${a.organization}` : ''}</span>
-                          <span className="text-[13.5px] ml-4">{a.year || a.date}</span>
+                          <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{a.year || a.date}</span>
                         </div>
                         {a.description && <p className="mt-0.5 leading-[1.5] text-[#1e293b] text-left">{a.description}</p>}
                       </div>
                     ))}
+                    {achievementCerts.length > 0 && (
+                      <div className="space-y-1.5">
+                        {achievementCerts.map(renderCertCvLine)}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -947,19 +1032,24 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
 
             // 9. CERTIFICATIONS & SPECIALIZED TRAINING
             case 'certifications': {
-              const certs = (data.certifications || []).filter(c => c.showInCv !== false);
-              if (certs.length === 0) return null;
+              // Sorting, sub-headings and category placement come from Admin → Certifications → CV Layout
+              const { certGroups } = buildCertCvLayout((data.certifications || []).filter(c => c.showInCv !== false), sec);
+              if (certGroups.length === 0) return null;
               return (
                 <div key={sec.id} className="cv-section-block">
                   {renderSectionHeading(getSectionCvHeading(sec, 'certifications'))}
-                  <div className="space-y-1.5 font-serif text-[14px] text-black">
-                    {certs.map(c => (
-                      <div key={c.id} className="cv-item-block flex justify-between items-baseline">
-                        <span><strong className="text-black">{c.title}</strong> — {c.issuer}</span>
-                        <span className="text-[13.5px] ml-4">{c.date}</span>
+                  {certGroups.map(group => (
+                    <div key={group.heading || 'all'} className="mb-3">
+                      {group.heading && (
+                        <h3 className="font-serif font-bold text-[14px] text-black mb-1">
+                          {group.heading}:
+                        </h3>
+                      )}
+                      <div className="space-y-1.5 font-serif text-[14px] text-black">
+                        {group.items.map(renderCertCvLine)}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               );
             }
@@ -975,7 +1065,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                     {trs.map(t => (
                       <div key={t.id} className="cv-item-block flex justify-between items-baseline">
                         <span><strong className="text-black">{t.title}</strong> — {t.issuer}</span>
-                        <span className="text-[13.5px] ml-4">{t.year}</span>
+                        <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{t.year}</span>
                       </div>
                     ))}
                   </div>
@@ -994,7 +1084,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                     {affs.map(a => (
                       <div key={a.id} className="cv-item-block flex justify-between items-baseline">
                         <span><strong className="text-black">{a.role}</strong> — {a.organization}</span>
-                        <span className="text-[13.5px] ml-4">{a.period}</span>
+                        <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{a.period}</span>
                       </div>
                     ))}
                   </div>
@@ -1013,7 +1103,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                     {vols.map(v => (
                       <div key={v.id} className="cv-item-block flex justify-between items-baseline">
                         <span><strong className="text-black">{v.role || v.title}</strong>{v.organization ? ` — ${v.organization}` : ''}</span>
-                        <span className="text-[13.5px] ml-4">{v.period}</span>
+                        <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{v.period}</span>
                       </div>
                     ))}
                   </div>
