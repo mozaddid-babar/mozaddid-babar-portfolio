@@ -404,6 +404,45 @@
       "highlights": [
         "Built the attendance device from a Raspberry Pi 4, R307 fingerprint module and SSD1306 OLED display",
         "Developed client-server software (Django, Java Spring Boot) for enrollment, offline Wi-Fi operation and per-course CSV/Excel reports"
+      ]
+    },
+    {
+      "id": "proj-r3",
+      "title": "IoT Biometric Attendance System",
+      "category": "Research Project",
+      "description": "Fingerprint-based attendance system for educational institutions using Raspberry Pi, built at the Institute of Research & Training, HSTU.",
+      "fullDescription": "Supervised by Dr. Md. Arshad Ali. Combined a Raspberry Pi 4, GROW R307 fingerprint module and SSD1306 OLED display with client and server software (Django, Java Spring Boot) for student enrollment, fingerprint-based attendance, offline Wi-Fi operation, and CSV/Excel attendance reports per course.",
+      "technologies": [
+        "Raspberry Pi",
+        "Django",
+        "Java Spring Boot",
+        "IoT",
+        "Fingerprint Biometrics"
+      ],
+      "featured": false,
+      "date": "2021",
+      "showInFrontend": true,
+      "showInCv": true,
+      "buildNote": "",
+      "images": [],
+      "githubUrl": "https://github.com/mozaddid-babar/Fingerprint-Attendance-System",
+      "liveUrl": "",
+      "roleShowInFrontend": true,
+      "roleShowInCv": true,
+      "highlightsShowInFrontend": true,
+      "highlightsShowInCv": true,
+      "publicationShowInFrontend": true,
+      "publicationShowInCv": true,
+      "technologiesShowInFrontend": true,
+      "technologiesShowInCv": true,
+      "dateShowInFrontend": true,
+      "dateShowInCv": true,
+      "showTypeBadge": true,
+      "projectType": "research",
+      "role": "Research Assistant, Institute of Research & Training (IRT), HSTU · Supervisor: Dr. Md. Arshad Ali",
+      "highlights": [
+        "Built the attendance device from a Raspberry Pi 4, R307 fingerprint module and SSD1306 OLED display",
+        "Developed client-server software (Django, Java Spring Boot) for enrollment, offline Wi-Fi operation and per-course CSV/Excel reports"
       ],
       "githubShowInFrontend": true,
       "githubShowInCv": true,
