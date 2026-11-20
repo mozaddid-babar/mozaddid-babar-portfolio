@@ -14,11 +14,224 @@ import { jsPDF } from 'jspdf';
 import { replaceOklchInString, oklchToRgb } from '../utils/colorUtils';
 import { sortExperienceByDateDesc, getProjectType, shortUrl, buildCertCvLayout } from '../utils/cvOrdering';
 
+// ---------------------------------------------------------------------------
+// PDF pagination helpers
+// ---------------------------------------------------------------------------
+const PAGE_H_MM = 297;
+const TOP_MARGIN_MM = 18;     // top margin on every page
+const BOTTOM_MARGIN_MM = 15;  // bottom margin on every page
+const MAX_CV_PAGES = 2;       // the CV is tightened step by step until it fits in this many pages
+
+// Gentle "fit" steps, tried in order. Step 0 leaves the CV exactly as designed; every next step
+// only tightens a little more (spacing first, then line height, font size last) and the first
+// step that fits in MAX_CV_PAGES is used.
+interface FitTier {
+  spacing: number;            // Tailwind spacing unit in rem (0.25 = default)
+  lineHeight: number;         // 0 = leave as designed
+  headTop: number;            // section heading margins (px)
+  headBottom: number;
+  fontShrink?: number;        // px taken off every CV font size
+  fontMap?: Record<number, number>; // exact replacement sizes (px), used by the compact step
+  headFont?: number;          // section heading font size (px)
+  nameFont?: number;          // name font size (px)
+  topMm?: number;             // page margins (mm); default 18 / 15 / 20
+  bottomMm?: number;
+  sideMm?: number;
+  keepScale?: number;         // scales the keep-together rules (smaller text -> smaller blocks)
+  onlyIfFits?: boolean;       // only used when it actually reaches MAX_CV_PAGES
+}
+
+const DEFAULT_SIDE_MM = 20;
+
+// "Fit" steps, tried in order. Step 0 leaves the CV exactly as designed; every next step tightens a
+// little more (gaps, then line height, then font size). The first step that reaches MAX_CV_PAGES wins.
+const FIT_TIERS: FitTier[] = [
+  { spacing: 0.25, lineHeight: 0,    headTop: 16, headBottom: 10 },                      // 0: original
+  { spacing: 0.2,  lineHeight: 1.5,  headTop: 12, headBottom: 8 },                       // 1: tighter gaps
+  { spacing: 0.17, lineHeight: 1.45, headTop: 10, headBottom: 7 },                       // 2: tighter gaps + lines
+  { spacing: 0.15, lineHeight: 1.4,  headTop: 8,  headBottom: 6, fontShrink: 0.5 },      // 3: + font -0.5px
+  { spacing: 0.13, lineHeight: 1.35, headTop: 7,  headBottom: 5, fontShrink: 1 },        // 4: + font -1px
+  // 5: compact academic style (Times 9pt body ~ 12px, 8.5pt details ~ 11px, ~1.25 line height, 13mm margins),
+  // like a dense two-page academic CV. Used whenever it saves pages compared with the lighter steps.
+  {
+    spacing: 0.09, lineHeight: 1.25, headTop: 9, headBottom: 5,
+    fontMap: { 15: 13, 14.5: 12.5, 14: 12, 13.5: 12, 12.5: 11, 12: 11 },
+    headFont: 14, nameFont: 24, topMm: 13, bottomMm: 13, sideMm: 13, keepScale: 0.7
+  },
+  // 6: densest step, same sizes as the reference CV (Times 9pt body) with its ~12mm margins
+  {
+    spacing: 0.06, lineHeight: 1.2, headTop: 7, headBottom: 4,
+    fontMap: { 15: 13, 14.5: 12.5, 14: 12, 13.5: 12, 12.5: 11, 12: 11 },
+    headFont: 13.5, nameFont: 23, topMm: 12, bottomMm: 12, sideMm: 12, keepScale: 0.7
+  },
+];
+
+// The CV uses Times New Roman (a plain installed font) everywhere. The variable web font used by the rest of the
+// site (Newsreader) is measured differently by the browser layout and by html2canvas, which squashes the spaces
+// between words in the exported PDF. A normal font is laid out and drawn identically, so word gaps stay intact.
+const CV_FONT_CSS = `
+.cv-printable-document, .cv-printable-document * {
+  font-family: "Times New Roman", Times, "Liberation Serif", "Nimbus Roman", serif;
+  font-optical-sizing: none;
+  font-kerning: none;
+  letter-spacing: normal;
+  word-spacing: normal;
+}`;
+
+const FIT_STYLE_ID = 'cv-fit-style';
+const FONT_CLASS_SIZES = [15, 14.5, 14, 13.5, 12.5, 12];
+
+function tierMargins(tier: number) {
+  const t = FIT_TIERS[tier];
+  return { topMm: t.topMm ?? TOP_MARGIN_MM, bottomMm: t.bottomMm ?? BOTTOM_MARGIN_MM, keep: t.keepScale ?? 1 };
+}
+
+function ensureFitStyles() {
+  if (document.getElementById(FIT_STYLE_ID)) return;
+  const css = FIT_TIERS.map((t, i) => {
+    if (i === 0) return '';
+    const fonts = FONT_CLASS_SIZES.map(sz => {
+      const target = t.fontMap ? t.fontMap[sz] : t.fontShrink ? sz - t.fontShrink : 0;
+      return target ? `.cv-fit-${i} [class~="text-[${sz}px]"] { font-size: ${target}px !important; }` : '';
+    }).join('\n');
+    const margins = (t.topMm || t.bottomMm || t.sideMm)
+      ? `padding: ${t.topMm ?? TOP_MARGIN_MM}mm ${t.sideMm ?? DEFAULT_SIDE_MM}mm ${t.bottomMm ?? BOTTOM_MARGIN_MM}mm !important;`
+      : '';
+    return `
+.cv-fit-${i} { --spacing: ${t.spacing}rem; ${t.lineHeight ? `line-height: ${t.lineHeight} !important;` : ''} ${margins} }
+${t.lineHeight ? `.cv-fit-${i} [class*="leading-["] { line-height: ${t.lineHeight} !important; }` : ''}
+.cv-fit-${i} .cv-section-heading { margin-top: ${t.headTop}px !important; margin-bottom: ${t.headBottom}px !important; ${t.headFont ? `font-size: ${t.headFont}px !important;` : ''} }
+${t.nameFont ? `.cv-fit-${i} h1 { font-size: ${t.nameFont}px !important; }` : ''}
+${fonts}`;
+  }).join('\n');
+  const style = document.createElement('style');
+  style.id = FIT_STYLE_ID;
+  style.textContent = css;
+  document.head.appendChild(style);
+}
+
+function applyFitTier(el: HTMLElement, tier: number) {
+  ensureFitStyles();
+  FIT_TIERS.forEach((_, i) => el.classList.remove(`cv-fit-${i}`));
+  if (tier > 0) el.classList.add(`cv-fit-${tier}`);
+}
+
+function clearFitTier(el: HTMLElement) {
+  FIT_TIERS.forEach((_, i) => el.classList.remove(`cv-fit-${i}`));
+  document.getElementById(FIT_STYLE_ID)?.remove();
+}
+
+interface CvLayout {
+  contentEnd: number;                                   // bottom of the last piece of content
+  lines: { top: number; bottom: number }[];             // merged text-line bands (a cut must never go through these)
+  cuts: number[];                                       // every y position where a page may be cut
+  blocks: { top: number; bottom: number; kind: 'heading' | 'item' | 'header' }[];
+}
+
+/** Measures the rendered CV (all values in CSS px, relative to the element top). */
+function measureCvLayout(el: HTMLElement): CvLayout {
+  const elTop = el.getBoundingClientRect().top;
+  const raw: { top: number; bottom: number }[] = [];
+  let contentEnd = 0;
+
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    if (!node.nodeValue || !node.nodeValue.trim()) continue;
+    if (node.parentElement?.closest('[data-html2canvas-ignore]')) continue;
+    range.selectNodeContents(node);
+    for (const r of Array.from(range.getClientRects())) {
+      if (r.width < 1 || r.height < 1) continue;
+      const shrink = r.height * 0.2; // use the glyph core so neighbouring lines never overlap
+      raw.push({ top: r.top - elTop + shrink, bottom: r.bottom - elTop - shrink });
+      contentEnd = Math.max(contentEnd, r.bottom - elTop);
+    }
+  }
+  el.querySelectorAll('img, svg').forEach(n => {
+    const r = n.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    raw.push({ top: r.top - elTop, bottom: r.bottom - elTop });
+    contentEnd = Math.max(contentEnd, r.bottom - elTop);
+  });
+
+  raw.sort((a, b) => a.top - b.top);
+  const lines: { top: number; bottom: number }[] = [];
+  for (const r of raw) {
+    const last = lines[lines.length - 1];
+    if (last && r.top < last.bottom) last.bottom = Math.max(last.bottom, r.bottom);
+    else lines.push({ ...r });
+  }
+
+  const cuts: number[] = [];
+  for (let i = 0; i < lines.length - 1; i++) {
+    cuts.push((lines[i].bottom + lines[i + 1].top) / 2);
+  }
+
+  const blocks: CvLayout['blocks'] = [];
+  el.querySelectorAll('.cv-section-heading, h3, .cv-item-block, .cv-header-block').forEach(n => {
+    const r = (n as HTMLElement).getBoundingClientRect();
+    if (r.height <= 0) return;
+    const isHeading = n.classList.contains('cv-section-heading') || n.tagName === 'H3';
+    const kind = isHeading ? 'heading' : n.classList.contains('cv-header-block') ? 'header' : 'item';
+    blocks.push({ top: r.top - elTop, bottom: r.bottom - elTop, kind });
+    // a section heading may also be pushed whole to the next page, including its top margin
+    if (n.classList.contains('cv-section-heading')) cuts.push(r.top - elTop - 2);
+  });
+
+  cuts.sort((a, b) => a - b);
+  return { contentEnd: contentEnd + 4, lines, cuts, blocks };
+}
+
+/** Picks the lowest-waste place to cut: as close to `target` as possible without splitting a line or orphaning a heading. */
+function pickCut(m: CvLayout, target: number, minY: number, pxPerMm: number, strict: boolean, keep = 1): number | null {
+  const KEEP_TOGETHER = 20 * keep * pxPerMm; // items up to ~3 lines stay on one page
+  const EDGE = 11 * keep * pxPerMm;          // longer items keep at least ~2 lines on each page
+  const HEAD_KEEP = 12 * keep * pxPerMm;     // a heading keeps at least ~2 lines of content under it
+
+  for (let i = m.cuts.length - 1; i >= 0; i--) {
+    const y = m.cuts[i];
+    if (y > target || y <= minY) continue;
+    if (m.lines.some(l => y > l.top && y < l.bottom)) continue; // never through text
+    if (strict) {
+      const bad = m.blocks.some(b => {
+        const h = b.bottom - b.top;
+        if (b.kind === 'heading') return y > b.top - 1 && y < b.bottom + HEAD_KEEP;
+        if (b.kind === 'header' || h <= KEEP_TOGETHER) return y > b.top && y < b.bottom;
+        return (y > b.top && y < b.top + EDGE) || (y > b.bottom - EDGE && y < b.bottom);
+      });
+      if (bad) continue;
+    }
+    return y;
+  }
+  return null;
+}
+
+function paginateCv(m: CvLayout, pxPerMm: number, totalHeight: number, topMm: number, bottomMm: number, keep = 1) {
+  const slices: { startY: number; endY: number; isFirstPage: boolean }[] = [];
+  let cur = 0;
+  for (let page = 0; page < 30; page++) {
+    const isFirst = page === 0;
+    // Page 1 already contains its top padding; later pages get it added when drawn.
+    const capacity = (isFirst ? PAGE_H_MM - bottomMm : PAGE_H_MM - topMm - bottomMm) * pxPerMm;
+    const target = cur + capacity;
+    if (m.contentEnd <= target) {
+      slices.push({ startY: cur, endY: Math.min(totalHeight, m.contentEnd), isFirstPage: isFirst });
+      return slices;
+    }
+    const minY = cur + 40 * pxPerMm;
+    const cut = pickCut(m, target, minY, pxPerMm, true, keep) ?? pickCut(m, target, minY, pxPerMm, false, keep) ?? target;
+    slices.push({ startY: cur, endY: cut, isFirstPage: isFirst });
+    cur = cut;
+  }
+  return slices;
+}
+
 /**
  * Generates and downloads a pristine, professional PDF directly using jsPDF + html2canvas.
  * Guarantees:
  * 1. Zero browser headers, footers, timestamps, or file paths (unlike window.print()).
- * 2. Minimum 18mm top and bottom margins on every page.
+ * 2. 18mm top / 15mm bottom margins on every page, with pages filled right down to the bottom margin.
  * 3. Exact vertical alignment of section headings between two border lines.
  * 4. Interactive clickable PDF links for DOIs, emails, profiles, and urls.
  * 5. Lossless PNG slicing for crisp typography and authentic color fidelity.
@@ -51,6 +264,29 @@ export async function generateCvPdfFromElement(
     if ((document as any).fonts && (document as any).fonts.ready) {
       await (document as any).fonts.ready;
     }
+
+    // Fit the CV into as few pages as possible (target: MAX_CV_PAGES) with the lightest tightening:
+    // step 0 is the original look; later steps tighten gaps, then line height, then font size a little.
+    // The first step that reaches the target wins; if the target can't be reached, the lightest step
+    // that gives the fewest pages is used (so text is never squeezed without gaining a page).
+    // The tightest step (onlyIfFits) is used only if it really reaches the target.
+    const pxPerMmCss = element.getBoundingClientRect().width / 210;
+    let best: { tier: number; layout: CvLayout; slices: ReturnType<typeof paginateCv> } | null = null;
+    const pagesPerStep: number[] = [];
+    for (let t = 0; t < FIT_TIERS.length; t++) {
+      applyFitTier(element, t);
+      const layout = measureCvLayout(element);
+      const mg = tierMargins(t);
+      const slices = paginateCv(layout, pxPerMmCss, element.getBoundingClientRect().height, mg.topMm, mg.bottomMm, mg.keep);
+      pagesPerStep.push(slices.length);
+      if (FIT_TIERS[t].onlyIfFits && slices.length > MAX_CV_PAGES) continue;
+      if (!best || slices.length < best.slices.length) best = { tier: t, layout, slices };
+      if (slices.length <= MAX_CV_PAGES) break;
+    }
+    const chosenTier = best!.tier;
+    const cssSlices = best!.slices;
+    applyFitTier(element, chosenTier);
+    console.info(`[CV PDF] pages per fit step: [${pagesPerStep.join(', ')}] -> using step ${chosenTier} (${cssSlices.length} page(s))`);
 
     // Collect all interactive links and their client rects before rasterization
     const linkNodes = Array.from(element.querySelectorAll('a[href]')) as HTMLAnchorElement[];
@@ -213,24 +449,11 @@ export async function generateCvPdfFromElement(
     const pxPerMm = canvasWidth / 210;
     const pxToMm = 210 / canvasWidth;
     const fullPageCanvasHeight = Math.round(297 * pxPerMm);
-    const topPadSubsequentPx = Math.round(18 * pxPerMm);
-
-    // Find all CV items to avoid splitting across page boundaries
-    const elementRect = element.getBoundingClientRect();
-    const scaleY = canvasHeight / elementRect.height;
-    const itemNodes = Array.from(
-      element.querySelectorAll('.cv-item-block, .cv-section-heading, .cv-header-block, p, li')
-    ) as HTMLElement[];
-
-    const items = itemNodes.map(node => {
-      const rect = node.getBoundingClientRect();
-      const top = (rect.top - elementRect.top) * scaleY;
-      const bottom = (rect.bottom - elementRect.top) * scaleY;
-      const isHeading = node.classList.contains('cv-section-heading');
-      return { top, bottom, height: bottom - top, isHeading };
-    }).filter(item => item.height > 0);
+    const topPadSubsequentPx = Math.round(tierMargins(chosenTier).topMm * pxPerMm);
 
     // Map links into absolute canvas pixel coordinates
+    const elementRect = element.getBoundingClientRect();
+    const scaleY = canvasHeight / elementRect.height;
     const mappedLinks = rawLinks.map(l => ({
       href: l.href,
       topPx: l.relTop * canvasHeight,
@@ -240,53 +463,13 @@ export async function generateCvPdfFromElement(
       heightPx: l.relHeight * canvasHeight
     }));
 
-    // Calculate clean page slices with >=18mm top and bottom margins on every page
-    const pageSlices: { startY: number; endY: number; isFirstPage: boolean }[] = [];
-    let currentY = 0;
-    let pageIndex = 0;
-
-    while (currentY < canvasHeight) {
-      const isFirst = pageIndex === 0;
-      // On page 1: 18mm top padding is built into the element canvas. Target height is 279mm (leaving 18mm at bottom).
-      // On page 2+: 18mm top padding is added at render time. Target height is 261mm (leaving 18mm at bottom).
-      const maxContentHeight = isFirst
-        ? Math.round((297 - 18) * pxPerMm)
-        : Math.round((297 - 36) * pxPerMm);
-
-      const targetY = currentY + maxContentHeight;
-
-      if (targetY >= canvasHeight) {
-        pageSlices.push({ startY: currentY, endY: canvasHeight, isFirstPage: isFirst });
-        break;
-      }
-
-      let cutY = targetY;
-
-      // Check if targetY cuts right through an item or within 6mm safety margin of its bottom
-      const crossingItem = items.find(
-        item => item.top < targetY && item.bottom > (targetY - 6 * pxPerMm)
-      );
-      if (crossingItem && crossingItem.top > currentY + (35 * pxPerMm)) {
-        cutY = crossingItem.top - 10;
-      }
-
-      // Avoid orphan headings near the bottom of the page (within 28mm of bottom)
-      const orphanHeading = items.find(
-        item => item.isHeading && item.top < cutY && item.bottom > (cutY - 28 * pxPerMm)
-      );
-      if (orphanHeading && orphanHeading.top > currentY + (35 * pxPerMm)) {
-        cutY = orphanHeading.top - 10;
-      }
-
-      // Safety fallback to guarantee forward progress
-      if (cutY <= currentY + (25 * pxPerMm)) {
-        cutY = targetY;
-      }
-
-      pageSlices.push({ startY: currentY, endY: cutY, isFirstPage: isFirst });
-      currentY = cutY;
-      pageIndex++;
-    }
+    // Page slices were computed on the live layout (CSS px); convert them to canvas px.
+    // Cuts only fall between text lines, so pages are filled down to the bottom margin.
+    const pageSlices = cssSlices.map(sl => ({
+      startY: Math.round(sl.startY * scaleY),
+      endY: Math.round(sl.endY * scaleY),
+      isFirstPage: sl.isFirstPage
+    }));
 
     // Render each slice onto a full A4 canvas and add to PDF (using lossless PNG for exact colors)
     for (let i = 0; i < pageSlices.length; i++) {
@@ -302,7 +485,7 @@ export async function generateCvPdfFromElement(
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
 
-        // Page 1 has top padding baked in; subsequent pages get topPadSubsequentPx (18mm)
+        // Page 1 has top padding baked in; subsequent pages get topPadSubsequentPx 
         const destY = isFirstPage ? 0 : topPadSubsequentPx;
 
         ctx.drawImage(
@@ -353,6 +536,7 @@ export async function generateCvPdfFromElement(
     element.style.width = prevWidth;
     element.style.maxWidth = prevMaxWidth;
     element.style.padding = prevPadding;
+    clearFitTier(element);
     onProgress?.(false);
   }
 }
@@ -604,6 +788,7 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
 
   return (
     <>
+      <style>{CV_FONT_CSS}</style>
       {/* Header: Left-aligned academic layout */}
       <div className="cv-header-block mb-4 text-left">
         <h1 className="text-2xl sm:text-[28px] font-bold font-serif text-black tracking-normal text-left">
