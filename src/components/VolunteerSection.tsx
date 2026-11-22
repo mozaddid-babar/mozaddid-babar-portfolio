@@ -2,6 +2,7 @@ import React from 'react';
 import { HeartHandshake } from 'lucide-react';
 import { VolunteerEngagement, SectionConfig } from '../types';
 import { SectionHeader } from './SectionHeader';
+import { VolunteerDescriptions } from './VolunteerDescriptions';
 
 interface VolunteerSectionProps {
   volunteerWork?: VolunteerEngagement[];
@@ -37,7 +38,7 @@ export const VolunteerSection: React.FC<VolunteerSectionProps> = ({ volunteerWor
           <div className="absolute top-2 bottom-0 left-[7px] w-[2px] bg-slate-200 dark:bg-slate-800"></div>
 
           <div className="flex flex-col space-y-6 relative z-10">
-            {volunteerWork.map((item, idx) => {
+            {volunteerWork.map(item => {
               const isOngoing = item.period?.toLowerCase().includes('present') || item.period?.toLowerCase().includes('ongoing') || item.period?.toLowerCase().includes('current');
 
               return (
@@ -73,9 +74,7 @@ export const VolunteerSection: React.FC<VolunteerSectionProps> = ({ volunteerWor
                     <span className="font-sans text-sm font-semibold text-brand-600 dark:text-brand-400 mb-2">
                       {item.organization}
                     </span>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {item.description}
-                    </p>
+                    <VolunteerDescriptions item={item} surface="frontend" />
                   </div>
                 </div>
               );

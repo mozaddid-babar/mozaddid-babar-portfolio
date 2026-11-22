@@ -140,7 +140,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ data, onNavigateTab, o
             </div>
           </div>
           <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-white">{data.profile.stats.citations}+</span>
+            <span className="text-3xl font-extrabold text-white">{data.profile.stats.citations}</span>
             <span className="text-xs text-slate-400 font-semibold">
               h-index: {data.profile.stats.hIndex}
             </span>

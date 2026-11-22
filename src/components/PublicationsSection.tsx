@@ -11,7 +11,6 @@ import {
   Copy,
   Check,
   Filter,
-  RefreshCw,
   Sparkles,
   ArrowUpDown,
   Award
@@ -21,7 +20,6 @@ import { SectionHeader } from './SectionHeader';
 import { BibtexModal } from './BibtexModal';
 import { PublicationDetailsModal } from './PublicationDetailsModal';
 
-import { syncCitationsForPublications } from '../utils/citationSync';
 
 interface PublicationsSectionProps {
   publications: Publication[];
@@ -29,8 +27,6 @@ interface PublicationsSectionProps {
   ownerName?: string;
   isAlt?: boolean;
   sectionConfig?: SectionConfig;
-  citationCounts?: Record<string, number>;
-  onUpdateCitations?: (counts: Record<string, number>) => void;
 }
 
 export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
@@ -38,9 +34,7 @@ export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   scholarUrl,
   ownerName,
   isAlt = false,
-  sectionConfig,
-  citationCounts: propCitationCounts,
-  onUpdateCitations
+  sectionConfig
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -48,44 +42,6 @@ export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   const [activeBibtexPub, setActiveBibtexPub] = useState<Publication | null>(null);
   const [activeDetailsPub, setActiveDetailsPub] = useState<Publication | null>(null);
 
-  // Citations Sync State
-  const [citationCounts, setCitationCounts] = useState<Record<string, number>>(propCitationCounts || {});
-  const [isSyncing, setIsSyncing] = useState(false);
-
-  // Keep internal citation counts in sync with parent props
-  useEffect(() => {
-    if (propCitationCounts && Object.keys(propCitationCounts).length > 0) {
-      setCitationCounts(prev => ({ ...prev, ...propCitationCounts }));
-    }
-  }, [propCitationCounts]);
-
-  const handleSyncCitations = async (currentCounts: Record<string, number>) => {
-    setIsSyncing(true);
-    try {
-      const synced = await syncCitationsForPublications(publications, scholarUrl);
-      const merged = { ...currentCounts, ...synced };
-      setCitationCounts(merged);
-      onUpdateCitations?.(merged);
-    } catch (err: any) {
-      console.error('Failed to sync citations.', err);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // Initialize citation counts from props and start auto-sync
-  useEffect(() => {
-    const initial: Record<string, number> = { ...(propCitationCounts || {}) };
-    publications.forEach(pub => {
-      if (initial[pub.id] === undefined && pub.citations !== undefined) {
-        initial[pub.id] = pub.citations;
-      }
-    });
-    setCitationCounts(initial);
-
-    // Automatically sync on load
-    handleSyncCitations(initial);
-  }, [publications, scholarUrl]);
 
   // Dynamically extract categories from all loaded publications
   const categories = useMemo(() => {
@@ -135,8 +91,8 @@ export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
 
     // 2. Sort
     return matched.sort((a, b) => {
-      const citationsA = citationCounts[a.id] ?? a.citations ?? 0;
-      const citationsB = citationCounts[b.id] ?? b.citations ?? 0;
+      const citationsA = a.citations ?? 0;
+      const citationsB = b.citations ?? 0;
       const yearA = a.year || 0;
       const yearB = b.year || 0;
 
@@ -171,7 +127,7 @@ export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
       if (citationsB !== citationsA) return citationsB - citationsA;
       return (a.title || '').localeCompare(b.title || '');
     });
-  }, [publications, selectedCategory, searchQuery, sortBy, citationCounts]);
+  }, [publications, selectedCategory, searchQuery, sortBy]);
 
   const [expanded, setExpanded] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -223,7 +179,7 @@ export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
   };
 
   const renderPublicationCard = (pub: Publication, idx: number) => {
-    const displayCitations = citationCounts[pub.id] !== undefined ? citationCounts[pub.id] : pub.citations;
+    const displayCitations = pub.citations;
     const isLatestYear = pub.year === maxYear;
     const isTopFeatured = idx === 0 && (pub.featured || isLatestYear);
 
@@ -566,7 +522,7 @@ export const PublicationsSection: React.FC<PublicationsSectionProps> = ({
         <PublicationDetailsModal
           publication={activeDetailsPub}
           onClose={() => setActiveDetailsPub(null)}
-          citationCount={citationCounts[activeDetailsPub.id]}
+          citationCount={publications.find(pub => pub.id === activeDetailsPub.id)?.citations}
         />
       )}
     </section>

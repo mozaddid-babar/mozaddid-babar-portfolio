@@ -10,6 +10,33 @@ interface VolunteerTabProps {
   showToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
+const descriptionFields = [
+  {
+    field: 'shortDescription', label: 'Short description', rows: 2,
+    frontend: 'shortDescriptionShowInFrontend', cv: 'shortDescriptionShowInCv',
+    placeholder: 'Organized programming workshops and seminars for junior members.'
+  },
+  {
+    field: 'description', label: 'Full description', rows: 5,
+    frontend: 'descriptionShowInFrontend', cv: 'descriptionShowInCv',
+    placeholder: 'Promoted to Seminar & Workshop Secretary.\n- Led programming workshops for junior members.\n- Organized seminars and club events.'
+  }
+] as const;
+
+const emptyRole: Omit<VolunteerEngagement, 'id'> = {
+  role: '',
+  organization: '',
+  period: '',
+  description: '',
+  shortDescription: '',
+  showInFrontend: true,
+  showInCv: true,
+  descriptionShowInFrontend: true,
+  descriptionShowInCv: false,
+  shortDescriptionShowInFrontend: true,
+  shortDescriptionShowInCv: true
+};
+
 export const VolunteerTab: React.FC<VolunteerTabProps> = ({
   volunteerWork = [],
   onRefresh,
@@ -19,13 +46,7 @@ export const VolunteerTab: React.FC<VolunteerTabProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   
-  const [formData, setFormData] = useState<Omit<VolunteerEngagement, 'id'>>({
-    role: '',
-    organization: '',
-    period: '',
-    description: '',
-    showInFrontend: true
-  });
+  const [formData, setFormData] = useState(emptyRole);
   
   const [loading, setLoading] = useState(false);
   const [localItems, setLocalItems] = useState<VolunteerEngagement[]>([]);
@@ -69,13 +90,7 @@ export const VolunteerTab: React.FC<VolunteerTabProps> = ({
 
   const openNewModal = () => {
     setEditingId(null);
-    setFormData({
-      role: '',
-      organization: '',
-      period: '',
-      description: '',
-      showInFrontend: true
-    });
+    setFormData(emptyRole);
     setIsModalOpen(true);
   };
 
@@ -86,7 +101,13 @@ export const VolunteerTab: React.FC<VolunteerTabProps> = ({
       organization: item.organization || '',
       period: item.period || '',
       description: item.description || '',
-      showInFrontend: item.showInFrontend ?? true
+      shortDescription: item.shortDescription || '',
+      showInFrontend: item.showInFrontend ?? true,
+      showInCv: item.showInCv ?? true,
+      descriptionShowInFrontend: item.descriptionShowInFrontend ?? true,
+      descriptionShowInCv: item.descriptionShowInCv ?? false,
+      shortDescriptionShowInFrontend: item.shortDescriptionShowInFrontend ?? true,
+      shortDescriptionShowInCv: item.shortDescriptionShowInCv ?? true
     });
     setIsModalOpen(true);
   };
@@ -217,7 +238,7 @@ export const VolunteerTab: React.FC<VolunteerTabProps> = ({
               <form id="volunteer-form" onSubmit={handleSubmit} className="space-y-6">
                 <VisibilityToggle 
                   showInFrontend={formData.showInFrontend} 
-                  showInCv={true}
+                  showInCv={formData.showInCv}
                   onChange={(field, val) => setFormData(prev => ({ ...prev, [field]: val }))} 
                 />
 
@@ -256,16 +277,33 @@ export const VolunteerTab: React.FC<VolunteerTabProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Description</label>
-                  <textarea
-                    rows={3}
-                    value={formData.description}
-                    onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                    className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-brand-500 transition-colors"
-                    placeholder="Organized seminars and workshops..."
-                  />
-                </div>
+                <p id="volunteer-description-help" className="text-xs text-slate-400">
+                  In either description, start list items with a hyphen and a space. Leave other lines as plain text.
+                </p>
+                {descriptionFields.map(({ field, label, rows, frontend, cv, placeholder }) => (
+                  <div key={field} role="group" aria-labelledby={`volunteer-${field}-label`} className="space-y-2">
+                    <label id={`volunteer-${field}-label`} htmlFor={`volunteer-${field}`} className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                      {label}
+                    </label>
+                    <textarea
+                      id={`volunteer-${field}`}
+                      aria-describedby="volunteer-description-help"
+                      rows={rows}
+                      value={formData[field]}
+                      onChange={(e) => setFormData(prev => ({ ...prev, [field]: e.target.value }))}
+                      className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-brand-500 transition-colors"
+                      placeholder={placeholder}
+                    />
+                    <VisibilityToggle
+                      showInFrontend={formData[frontend]}
+                      showInCv={formData[cv]}
+                      onChange={(destination, value) => setFormData(prev => ({
+                        ...prev,
+                        [destination === 'showInCv' ? cv : frontend]: value
+                      }))}
+                    />
+                  </div>
+                ))}
               </form>
             </div>
             

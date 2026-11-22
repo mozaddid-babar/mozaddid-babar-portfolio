@@ -5,7 +5,7 @@ import {
   fetchAdminData,
   removeAuthToken
 } from './api';
-import { PortfolioData, SectionConfig, DEFAULT_SECTIONS } from './types';
+import { PortfolioData, Publication, SectionConfig, DEFAULT_SECTIONS } from './types';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { AboutSection } from './components/AboutSection';
@@ -28,6 +28,10 @@ import { AdminDashboard } from './components/admin/AdminDashboard';
 import { ScrollReveal } from './components/ScrollReveal';
 import { SectionMotionWrapper } from './components/motion/SectionMotionWrapper';
 import { CvPreviewModal, CvDocumentContent, generateCvPdfFromElement } from './components/CvPreviewModal';
+import { useLiveCitationCounts } from './utils/useLiveCitationCounts';
+import { applyLiveCitationCounts } from './utils/citationSync';
+
+const NO_PUBLICATIONS: Publication[] = [];
 
 // Keep scroll animations calm and consistent for an academic audience.
 // Set to false to use the per-section motion and hover effects chosen in the admin console.
@@ -41,6 +45,7 @@ const PageLoader = () => (
 
 export function App() {
   const [data, setData] = useState<PortfolioData | null>(null);
+  const citationCounts = useLiveCitationCounts(data?.publications ?? NO_PUBLICATIONS, data?.profile.social.scholar);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [route, setRoute] = useState<'home' | 'admin'>(() => {
@@ -226,6 +231,8 @@ export function App() {
     );
   }
 
+  const displayData = applyLiveCitationCounts(data, citationCounts);
+
   // Admin Route View (only visible when directly accessing /admin or via secret shortcut)
   if (route === 'admin') {
     if (!isAuth) {
@@ -242,6 +249,8 @@ export function App() {
 
     return (
       <AdminDashboard
+        citationCounts={citationCounts}
+        displayData={displayData}
         data={data}
         onRefresh={loadData}
         onLogout={() => {
@@ -311,7 +320,7 @@ export function App() {
       case 'publications':
         content = (
           <PublicationsSection
-            publications={data.publications.filter(p => p.showInFrontend !== false)}
+            publications={displayData.publications.filter(p => p.showInFrontend !== false)}
             scholarUrl={data.profile.social.scholar}
             ownerName={data.profile.name}
             isAlt={isAlt}
@@ -479,7 +488,7 @@ export function App() {
       <CvPreviewModal
         isOpen={cvModalOpen}
         onClose={() => setCvModalOpen(false)}
-        data={data}
+        data={displayData}
       />
 
       {/* Off-screen CV document element for instant high-fidelity PDF generation */}
@@ -508,7 +517,7 @@ export function App() {
             background: '#ffffff'
           }}
         >
-          <CvDocumentContent data={data} />
+          <CvDocumentContent data={displayData} />
         </div>
       </div>
     </div>

@@ -39,10 +39,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
     return links;
   };
 
-  const [formData, setFormData] = useState<Profile>({
-    ...profile,
+  const { stats: _stats, ...editableProfile } = profile;
+  const [formData, setFormData] = useState<Omit<Profile, 'stats'>>({
+    ...editableProfile,
     aboutText: profile.aboutText || [],
-    stats: { ...profile.stats },
     social: { ...profile.social },
     contactFields: [...(profile.contactFields || [])],
     socialLinks: initializeSocialLinks(profile)
@@ -83,19 +83,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
     setFormData({ ...formData, contactFields: newFields });
   };
 
-  const autoSave = async (currentData: Profile) => {
+  const autoSave = async (currentData: Omit<Profile, 'stats'>) => {
     const parsedAbout = aboutParagraphsText.split("\n\n").map(p => p.trim()).filter(Boolean);
       
-    const payload: Profile = {
+    const payload = {
       ...currentData,
-      aboutText: parsedAbout,
-      stats: {
-        ...currentData.stats,
-        citations: Number(currentData.stats.citations) || 0,
-        hIndex: Number(currentData.stats.hIndex) || 0,
-        publicationsCount: Number(currentData.stats.publicationsCount) || 0,
-        researchProjects: Number(currentData.stats.researchProjects) || 0
-      }
+      aboutText: parsedAbout
     };
 
     try {
@@ -153,16 +146,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
 
     const parsedAbout = aboutParagraphsText.split("\n\n").map(p => p.trim()).filter(Boolean);
 
-    const payload: Profile = {
+    const payload = {
       ...formData,
-      aboutText: parsedAbout,
-      stats: {
-        ...formData.stats,
-        citations: Number(formData.stats.citations) || 0,
-        hIndex: Number(formData.stats.hIndex) || 0,
-        publicationsCount: Number(formData.stats.publicationsCount) || 0,
-        researchProjects: Number(formData.stats.researchProjects) || 0
-      }
+      aboutText: parsedAbout
     };
 
     try {
@@ -578,35 +564,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* Impact Stats */}
-        <div className="p-6 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-4">
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider text-brand-400">
-            Impact Metrics Display
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Total Citations</label>
-              <input
-                type="number"
-                value={formData.stats.citations || 0}
-                onChange={(e) => setFormData({ ...formData, stats: { ...formData.stats, citations: Number(e.target.value) } })}
-                className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">h-Index</label>
-              <input
-                type="number"
-                value={formData.stats.hIndex || 0}
-                onChange={(e) => setFormData({ ...formData, stats: { ...formData.stats, hIndex: Number(e.target.value) } })}
-                className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
-              />
-            </div>
           </div>
         </div>
 

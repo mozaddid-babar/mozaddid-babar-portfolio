@@ -49,6 +49,8 @@ import { SettingsTab } from './tabs/SettingsTab';
 
 interface AdminDashboardProps {
   data: PortfolioData;
+  displayData: PortfolioData;
+  citationCounts: Record<string, number>;
   onRefresh: () => void;
   onLogout: () => void;
   onViewLive: () => void;
@@ -58,6 +60,8 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   data,
+  displayData,
+  citationCounts,
   onRefresh,
   onLogout,
   onViewLive,
@@ -281,7 +285,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl overflow-y-auto" id="admin-main-viewport">
         {activeTab === 'overview' && (
           <OverviewTab
-            data={data}
+            data={displayData}
             onNavigateTab={(tab) => setActiveTab(tab)}
             onViewLive={onViewLive}
           />
@@ -300,6 +304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'publications' && (
           <PublicationsTab
             publications={data.publications}
+            liveCitationCounts={citationCounts}
             profile={data.profile}
             onRefresh={onRefresh}
             showToast={showToast}
@@ -433,7 +438,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <CvPreviewModal
         isOpen={cvModalOpen}
         onClose={() => setCvModalOpen(false)}
-        data={data}
+        data={displayData}
       />
 
     </div>

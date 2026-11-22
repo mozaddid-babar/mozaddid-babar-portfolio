@@ -22,6 +22,7 @@ import { AutoImportPublicationsModal } from './AutoImportPublicationsModal';
 
 interface PublicationsTabProps {
   publications: Publication[];
+  liveCitationCounts: Record<string, number>;
   profile?: Profile;
   onRefresh: () => void;
   showToast: (msg: string, type?: 'success' | 'error') => void;
@@ -45,7 +46,8 @@ const EMPTY_PUB: Omit<Publication, 'id'> = {
   showInCv: true
 };
 
-export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, profile, onRefresh, showToast }) => {
+export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, liveCitationCounts, profile, onRefresh, showToast }) => {
+  const citationCountFor = (pub: Publication) => liveCitationCounts[pub.id] ?? pub.citations ?? 0;
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   
@@ -53,6 +55,7 @@ export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAutoImportOpen, setIsAutoImportOpen] = useState(false);
   const [editingPubId, setEditingPubId] = useState<string | null>(null);
+  const editingLiveCount = editingPubId ? liveCitationCounts[editingPubId] : undefined;
   const [formData, setFormData] = useState<Omit<Publication, 'id'>>(EMPTY_PUB);
   const [tagsInput, setTagsInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -72,7 +75,7 @@ export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, 
       if ((b.year || 0) !== (a.year || 0)) {
         return (b.year || 0) - (a.year || 0);
       }
-      return (b.citations || 0) - (a.citations || 0);
+      return citationCountFor(b) - citationCountFor(a);
     });
 
   const openCreateModal = () => {
@@ -234,9 +237,9 @@ export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, 
                       <Award className="w-3 h-3 text-amber-400" /> Featured
                     </span>
                   )}
-                  {pub.citations !== undefined && pub.citations > 0 && (
+                  {citationCountFor(pub) > 0 && (
                     <span className="text-emerald-400 text-[11px] font-semibold">
-                      • {pub.citations} Citations
+                      • {citationCountFor(pub)} Citations
                     </span>
                   )}
                 </div>
@@ -397,7 +400,7 @@ export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, 
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Citations Count
+                    Saved Citation Count
                   </label>
                   <input
                     type="number"
@@ -405,6 +408,9 @@ export const PublicationsTab: React.FC<PublicationsTabProps> = ({ publications, 
                     onChange={(e) => setFormData({ ...formData, citations: Number(e.target.value) })}
                     className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white focus:ring-2 focus:ring-brand-500/30"
                   />
+                  {editingLiveCount !== undefined && (
+                    <p className="mt-1 text-xs text-slate-400">Live count: {editingLiveCount}</p>
+                  )}
                 </div>
               </div>
 

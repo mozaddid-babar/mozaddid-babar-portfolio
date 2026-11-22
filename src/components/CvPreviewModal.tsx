@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { VolunteerDescriptions } from './VolunteerDescriptions';
 import {
   X,
   Download,
@@ -1286,9 +1287,12 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                   {renderSectionHeading(getSectionCvHeading(sec, 'volunteer'))}
                   <div className="space-y-1.5 font-serif text-[14px] text-black">
                     {vols.map(v => (
-                      <div key={v.id} className="cv-item-block flex justify-between items-baseline">
-                        <span><strong className="text-black">{v.role || v.title}</strong>{v.organization ? ` — ${v.organization}` : ''}</span>
-                        <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{v.period}</span>
+                      <div key={v.id} className="cv-item-block">
+                        <div className="flex justify-between items-baseline">
+                          <span><strong className="text-black">{v.role || v.title}</strong>{v.organization ? ` — ${v.organization}` : ''}</span>
+                          <span className="text-[13.5px] ml-4 shrink-0 whitespace-nowrap">{v.period}</span>
+                        </div>
+                        <VolunteerDescriptions item={v} surface="cv" />
                       </div>
                     ))}
                   </div>

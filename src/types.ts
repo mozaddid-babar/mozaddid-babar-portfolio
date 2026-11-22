@@ -229,6 +229,11 @@ export interface VolunteerEngagement {
   role?: string;
   organization?: string;
   description?: string;
+  descriptionShowInFrontend?: boolean;
+  descriptionShowInCv?: boolean;
+  shortDescription?: string;
+  shortDescriptionShowInFrontend?: boolean;
+  shortDescriptionShowInCv?: boolean;
   period?: string;
   showInFrontend?: boolean;
   showInCv?: boolean;

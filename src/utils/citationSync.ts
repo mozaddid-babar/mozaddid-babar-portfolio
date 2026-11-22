@@ -1,4 +1,25 @@
-import { Publication } from '../types';
+import { PortfolioData, Publication } from '../types';
+
+export function applyLiveCitationCounts(data: PortfolioData, counts: Record<string, number>): PortfolioData {
+  if (Object.keys(counts).length === 0) return data;
+
+  const publications = data.publications.map(pub =>
+    counts[pub.id] === undefined ? pub : { ...pub, citations: counts[pub.id] }
+  );
+  const rankedCounts = publications.map(pub => pub.citations ?? 0).sort((a, b) => b - a);
+  return {
+    ...data,
+    publications,
+    profile: {
+      ...data.profile,
+      stats: {
+        ...data.profile.stats,
+        citations: rankedCounts.reduce((total, count) => total + count, 0),
+        hIndex: rankedCounts.filter((count, index) => count >= index + 1).length
+      }
+    }
+  };
+}
 
 /**
  * Centrally syncs real-time publication citations from Google Scholar
