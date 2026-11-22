@@ -289,6 +289,7 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </AnimatePresence>
             </div>
+            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-[#243e63] dark:bg-[#a7c5e9]" />
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
               {profile.name}
             </span>

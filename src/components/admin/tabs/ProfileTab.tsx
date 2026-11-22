@@ -233,6 +233,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
                 required
                 value={formData.title || ''}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                placeholder="e.g. Researcher, Software Engineer"
                 className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
               />
             </div>
@@ -246,7 +247,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
               type="text"
               value={formData.headline || ''}
               onChange={(e) => setFormData({ ...formData, headline: e.target.value })}
-              placeholder="e.g. Advancing Healthcare Informatics & Computer Vision..."
+              placeholder="e.g. Machine Learning, NLP & Data Mining, Biomedical Signal Processing"
               className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
             />
           </div>
@@ -329,13 +330,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ profile, onRefresh, show
                       if (file) {
                         const reader = new FileReader();
                         reader.onloadend = () => {
-                          setFormData({ ...formData, avatarUrl: reader.result as string });
+                          if (typeof reader.result === 'string') {
+                            const avatarUrl = reader.result;
+                            setFormData(current => ({ ...current, avatarUrl }));
+                          }
                         };
                         reader.readAsDataURL(file);
                       }
                     }}
                     className="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-500/20 file:text-brand-300 hover:file:bg-brand-500/30 file:cursor-pointer cursor-pointer"
                   />
+                  <p className="mt-2 text-xs text-slate-400">Upload the full portrait. The hero applies the curved crop automatically.</p>
                 </div>
               </div>
             </div>

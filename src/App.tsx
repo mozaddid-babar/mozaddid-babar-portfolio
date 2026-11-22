@@ -306,7 +306,6 @@ export function App() {
         content = (
           <Hero
             profile={data.profile}
-            isAlt={isAlt}
             onDownloadCv={handleDownloadCv}
             isDownloadingCv={isDownloadingCv}
           />
