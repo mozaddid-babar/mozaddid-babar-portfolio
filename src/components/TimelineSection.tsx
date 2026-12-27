@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatSupervisors } from '../utils/supervisors';
 import { Briefcase, GraduationCap, Calendar, MapPin, CheckCircle } from 'lucide-react';
 import { Experience, Education } from '../types';
 
@@ -134,9 +135,9 @@ export const TimelineSection: React.FC<TimelineSectionProps> = ({ experience, ed
                         <p className="text-xs text-slate-700 dark:text-slate-300 italic">
                           "{edu.thesis}"
                         </p>
-                        {edu.advisor && (
+                        {edu.advisors && edu.advisors.length > 0 && (
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
-                            <span className="font-semibold">Advisor:</span> {edu.advisor}
+                            <span className="font-semibold">Advisor:</span> {formatSupervisors(edu.advisors)}
                           </p>
                         )}
                       </div>

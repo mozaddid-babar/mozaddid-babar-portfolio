@@ -146,7 +146,7 @@
       "link": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=8kBaWtoAAAAJ&pagesize=100&citation_for_view=8kBaWtoAAAAJ:qjMakFHDy7sC",
       "pdfUrl": "",
       "abstract": "Major Depressive Disorder (MDD) is a mental health disorder characterized by continuous feelings of sadness, diminished interest in activities, and a range of physical and emotional symptoms that profoundly affect a person’s daily life and functioning. Early detection of MDD is crucial for improved treatment outcomes. The detection of Major Depressive Disorder (MDD) relies on extracting several features from raw EEG signals. This study presents a machine learning-based approach to identify MDD using minimal EEG signal features, employing a correlation analysis with various correlation coefficient values. The proposed method achieved an impressive accuracy of 84% with SVM, showing 91.5% sensitivity, 75.5% specificity, and 85.7% f1-score with best correlation coefficient value. To evaluate performance, 5-fold cross-validation with inter-subject variability is utilized. The study extracts several feature sets …",
-      "citations": 1,
+      "citations": 2,
       "featured": false,
       "tags": [],
       "bibtex": "@article{scholar_2024_Optimal_Fe,\n  title = {Optimal Feature Identification and Major Depressive Disorder Prediction through Correlation-Based Machine Learning Approach},\n  author = {MUH Babar, J Ferdouse, A Bhuyain, M Sohrawordi, E Ali},\n  journal = {2023 6th International Conference on Electrical Information and …, 2024},\n  year = {2024}\n}",
@@ -163,7 +163,7 @@
       "link": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=8kBaWtoAAAAJ&pagesize=100&citation_for_view=8kBaWtoAAAAJ:IjCSPb-OGe4C",
       "pdfUrl": "",
       "abstract": "Major Depressive Disorder (MDD) is a mental health condition marked by persistent feelings of sadness, diminished interest in once-enjoyable activities, and an array of physical and emotional symptoms that profoundly disrupt an individual's daily life and functioning. In this circumstance, detecting major depressive disorder in the early phase is required. Identifying Major Depressive Disorder (MDD) involves the extraction of multiple features from unprocessed EEG signals. This study proposed a machine learning approach to identify minimum possible features as 14 significant features by removing highly correlated features and applying a Genetic algorithm with several combinations of maximum features. The proposed method obtained an accuracy of 84.1% in AdaBoost, 80.1% in DecissionTree, 85.5% in RandomForest, 84.9% Gradient Boosting, 84.9% in XG Boosting. To assess performance, Subject-wise five …",
-      "citations": 3,
+      "citations": 4,
       "featured": false,
       "tags": [],
       "bibtex": "@article{scholar_2023_An_efficie,\n  title = {An efficient feature optimization approach with machine learning for detection of major depressive disorder using EEG signal},\n  author = {MUH Babar, AR Bhuyain, J Ferdouse, M Sohrawordi, MR Islam, E Ali},\n  journal = {2023 26th International conference on computer and information technology …, 2023},\n  year = {2023}\n}",
@@ -189,7 +189,7 @@
       ],
       "bibtex": "@article{scholar_2024_Predictive,\n  title = {Predictive modeling of multi-class diabetes mellitus using machine learning and filtering iraqi diabetes data dynamics},\n  author = {MA Sahid, MUH Babar, MP Uddin},\n  journal = {PloS one 19 (5), e0300785, 2024},\n  year = {2024}\n}",
       "pdfUrl": "",
-      "citations": 22
+      "citations": 24
     }
   ],
   "projects": [
@@ -350,7 +350,7 @@
         "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800"
       ],
       "githubUrl": "https://github.com/mozaddid-babar/Ema-John-Private-Route-Module-59",
-      "liveUrl": "https://ema-john-firebase-auth-eaf32.web.app/",
+      "liveUrl": "https://e-crafts.netlify.app/",
       "showInFrontend": true,
       "showInCv": true,
       "roleShowInFrontend": true,
@@ -367,7 +367,14 @@
       "projectType": "technical",
       "highlights": [
         "Product browsing, cart management, checkout and an admin dashboard for a single-vendor store"
-      ]
+      ],
+      "githubShowInFrontend": true,
+      "githubShowInCv": false,
+      "liveShowInFrontend": true,
+      "liveShowInCv": false,
+      "cvPrintLinkUrls": false,
+      "role": "",
+      "relatedPublicationId": ""
     },
     {
       "id": "proj-r3",
@@ -429,7 +436,22 @@
         "Built predictive models for multi-class diabetes mellitus classification using filtered clinical datasets.",
         "Collaborated with a multidisciplinary team including biomedical engineers, doctors, and statisticians; co-authored resulting publications."
       ],
-      "current": false
+      "current": false,
+      "logoUrl": "",
+      "department": "",
+      "skills": [],
+      "roles": [],
+      "attachments": [],
+      "employmentType": "",
+      "project": "",
+      "showInFrontend": true,
+      "showInCv": true,
+      "supervisors": [
+        {
+          "name": "Emran Ali, Md Sohrawordi",
+          "designation": "Assistant Professor, Dept. of HSTU"
+        }
+      ]
     },
     {
       "id": "exp-3",
@@ -437,7 +459,7 @@
       "organization": "Institute of Research & Training, HSTU",
       "location": "Dinajpur, Bangladesh",
       "period": "Jul 2020 - Jun 2021",
-      "description": "Project: Implementation of Biometric Attendance System by Using Smart IoT Device\n\nSupervised By: Dr. Md. Arshad Ali, Professor, Dept. of CSE, HSTU",
+      "description": "",
       "highlights": [
         "Hardware Equipment: Raspberry Pi 4, GROW R307 Fingerprint Module, SSD1306 OLED Display, Micro SD Memory Card (Class 10), Power Bank (20000mAh)",
         "Software Tools: Client software, Server and database, Django, JAVA Spring Boot",
@@ -465,7 +487,14 @@
         }
       ],
       "showInFrontend": true,
-      "showInCv": true
+      "showInCv": true,
+      "project": "Implementation of Biometric Attendance System by Using Smart IoT Device",
+      "supervisors": [
+        {
+          "name": "Dr. Md. Arshad Ali",
+          "designation": "Professor, Dept. of CSE, HSTU"
+        }
+      ]
     },
     {
       "id": "exp-1",

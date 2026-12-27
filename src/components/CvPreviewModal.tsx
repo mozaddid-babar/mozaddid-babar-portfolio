@@ -1,5 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { VolunteerDescriptions } from './VolunteerDescriptions';
+import { LongText } from './LongText';
+import { labelResult } from '../utils/educationResult';
+import { formatSupervisors } from '../utils/supervisors';
 import {
   X,
   Download,
@@ -975,14 +978,18 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                           {edu.degree}{edu.department ? ` in ${edu.department}` : ''}
                         </div>
                         {edu.result && (
-                          <div>Cumulative GPA {edu.result}</div>
+                          <div>{labelResult(edu.result, 'Cumulative GPA')}</div>
                         )}
                         {edu.thesis && (
-                          <div>Thesis: <span className="italic">{edu.thesis}</span></div>
+                          <div>
+                            <span className="font-semibold">Thesis</span>
+                            <LongText texts={[edu.thesis]} surface="cv" />
+                          </div>
                         )}
-                        {edu.advisor && (
-                          <div>Advisor: {edu.advisor}</div>
+                        {edu.advisors && edu.advisors.length > 0 && (
+                          <div>{edu.advisors.length > 1 ? 'Advisors' : 'Advisor'}: {formatSupervisors(edu.advisors)}</div>
                         )}
+                        {edu.synopsis && <LongText texts={[edu.synopsis]} surface="cv" />}
                         {edu.coursework && (
                           <div>Relevant Coursework: {edu.coursework}</div>
                         )}
@@ -1018,9 +1025,17 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                             <div className="font-bold text-black">
                               {edu.degree}{edu.department ? ` in ${edu.department}` : ''}
                             </div>
-                            {edu.result && <div>Cumulative GPA {edu.result}</div>}
-                            {edu.thesis && <div>Thesis: <span className="italic">{edu.thesis}</span></div>}
-                            {edu.advisor && <div>Advisor: {edu.advisor}</div>}
+                            {edu.result && <div>{labelResult(edu.result, 'Cumulative GPA')}</div>}
+                            {edu.thesis && (
+                              <div>
+                                <span className="font-semibold">Thesis</span>
+                                <LongText texts={[edu.thesis]} surface="cv" />
+                              </div>
+                            )}
+                            {edu.advisors && edu.advisors.length > 0 && (
+                              <div>{edu.advisors.length > 1 ? 'Advisors' : 'Advisor'}: {formatSupervisors(edu.advisors)}</div>
+                            )}
+                            {edu.synopsis && <LongText texts={[edu.synopsis]} surface="cv" />}
                             {edu.coursework && <div>Relevant Coursework: {edu.coursework}</div>}
                           </div>
                         ))}
@@ -1036,24 +1051,17 @@ export const CvDocumentContent: React.FC<{ data: PortfolioData }> = ({ data }) =
                         {exps.map(exp => (
                           <div key={exp.id} className="cv-item-block">
                             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline font-bold text-black">
-                              <span>{exp.role}</span>
+                              <span>{exp.role}{exp.employmentType ? ` (${exp.employmentType})` : ''}</span>
                               <span className="font-normal text-[13.5px] sm:ml-4 shrink-0 whitespace-nowrap">{exp.period}</span>
                             </div>
                             <div className="text-black">
                               {exp.organization}{exp.department ? `, ${exp.department}` : ''}{exp.location ? `, ${exp.location}` : ''}
                             </div>
-                            {exp.description && (
-                              <p className="mt-1 leading-[1.6] text-left">
-                                {exp.description}
-                              </p>
+                            {exp.supervisors && exp.supervisors.length > 0 && (
+                              <div>Supervised by: {formatSupervisors(exp.supervisors)}</div>
                             )}
-                            {exp.highlights && exp.highlights.length > 0 && (
-                              <ul className="list-disc list-outside ml-5 mt-1 space-y-0.5 leading-[1.6] text-left">
-                                {exp.highlights.map((h, i) => (
-                                  <li key={i}>{h}</li>
-                                ))}
-                              </ul>
-                            )}
+                            {exp.project && <div>Project: {exp.project}</div>}
+                            <LongText texts={[exp.description]} highlights={exp.highlights} surface="cv" />
                             {exp.skills && exp.skills.length > 0 && (
                               <div className="mt-1 text-[12.5px] text-[#334155]">
                                 <span className="font-semibold">Core Focus:</span> {exp.skills.join(', ')}

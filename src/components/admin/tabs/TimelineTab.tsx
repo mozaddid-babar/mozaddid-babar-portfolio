@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { VisibilityToggle } from './VisibilityToggle';
 import { Briefcase, GraduationCap, Plus, Edit3, Trash2, X, Eye, EyeOff, Paperclip, GripVertical } from 'lucide-react';
 import { useDragReorder } from './useDragReorder';
-import { Experience, Education, ExperienceRole, ExperienceAttachment } from '../../../types';
+import { EntryHeadingsForm } from './EntryHeadingsForm';
+import { SupervisorsField, cleanSupervisors } from './SupervisorsField';
+import { Experience, Education, ExperienceRole, ExperienceAttachment, SectionConfig } from '../../../types';
 import {
   createExperienceAPI,
   updateExperienceAPI,
@@ -15,6 +17,7 @@ import {
 interface TimelineTabProps {
   experience: Experience[];
   education: Education[];
+  sections: SectionConfig[];
   onRefresh: () => void;
   showToast: (msg: string, type?: 'success' | 'error') => void;
 }
@@ -22,11 +25,11 @@ interface TimelineTabProps {
 export const TimelineTab: React.FC<TimelineTabProps> = ({
   experience,
   education,
+  sections,
   onRefresh,
   showToast
 }) => {
-  // Sub-tabs: 'experience' | 'education'
-  const [subTab, setSubTab] = useState<'experience' | 'education'>('experience');
+  const [subTab, setSubTab] = useState<'experience' | 'education' | 'headings'>('experience');
   const expDrag = useDragReorder(experience, 'experience', onRefresh, showToast);
   const eduDrag = useDragReorder(education, 'education', onRefresh, showToast);
 
@@ -45,7 +48,10 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
     skills: [],
     current: false,
     roles: [],
-    attachments: []
+    attachments: [],
+    employmentType: '',
+    supervisors: [],
+    project: ''
   });
   const [highlightsInput, setHighlightsInput] = useState('');
   const [skillsInput, setSkillsInput] = useState('');
@@ -70,7 +76,10 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
     year: '',
     result: '',
     thesis: '',
-    advisor: ''
+    advisors: [],
+    location: '',
+    synopsis: '',
+    coursework: ''
   });
 
   const [loading, setLoading] = useState(false);
@@ -90,7 +99,10 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
       skills: [],
       current: false,
       roles: [],
-      attachments: []
+      attachments: [],
+      employmentType: '',
+      supervisors: [],
+      project: ''
     });
     setHighlightsInput('');
     setSkillsInput('');
@@ -113,6 +125,9 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
       current: !!exp.current,
       roles: exp.roles || [],
       attachments: exp.attachments || [],
+      employmentType: exp.employmentType || '',
+      supervisors: exp.supervisors || [],
+      project: exp.project || '',
       showInFrontend: exp.showInFrontend ?? true,
       showInCv: exp.showInCv ?? true
     });
@@ -153,7 +168,7 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
     const parsedAttachments = (expFormData.attachments || [])
       .filter(a => a.url.trim())
       .map(a => ({ ...a, url: a.url.trim(), label: a.label.trim() || 'Supporting document' }));
-    const payload = { ...expFormData, highlights: parsedHighlights, skills: parsedSkills, attachments: parsedAttachments };
+    const payload = { ...expFormData, highlights: parsedHighlights, skills: parsedSkills, attachments: parsedAttachments, supervisors: cleanSupervisors(expFormData.supervisors) };
 
     try {
       if (editingExpId) {
@@ -265,7 +280,10 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
       year: '',
       result: '',
       thesis: '',
-      advisor: ''
+      advisors: [],
+      location: '',
+      synopsis: '',
+      coursework: ''
     });
     setIsEduModalOpen(true);
   };
@@ -279,7 +297,10 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
       year: edu.year,
       result: edu.result || '',
       thesis: edu.thesis || '',
-      advisor: edu.advisor || '',
+      advisors: edu.advisors || [],
+      location: edu.location || '',
+      synopsis: edu.synopsis || '',
+      coursework: edu.coursework || '',
       showInFrontend: edu.showInFrontend ?? true,
       showInCv: edu.showInCv ?? true
     });
@@ -289,12 +310,13 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
   const handleEduSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    const payload = { ...eduFormData, advisors: cleanSupervisors(eduFormData.advisors) };
     try {
       if (editingEduId) {
-        await updateEducationAPI(editingEduId, eduFormData);
+        await updateEducationAPI(editingEduId, payload);
         showToast('Education updated successfully!');
       } else {
-        await createEducationAPI(eduFormData);
+        await createEducationAPI(payload);
         showToast('New education degree added!');
       }
       setIsEduModalOpen(false);
@@ -344,6 +366,7 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
       <div>
         <label className="block text-xs font-semibold text-slate-300 mb-1">Description</label>
         <textarea rows={2} value={roleFormData.description || ''} onChange={e => setRoleFormData({ ...roleFormData, description: e.target.value })} className="w-full px-3 py-2 text-xs bg-slate-800 border border-slate-700 rounded-lg text-white resize-y" />
+        <p className="mt-1 text-xs text-slate-400">Start a line with a hyphen and a space to make it a bullet.</p>
       </div>
       <div>
         <label className="block text-xs font-semibold text-slate-300 mb-1">Highlights (one per line)</label>
@@ -392,6 +415,15 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
               }`}
           >
             Education ({education.length})
+          </button>
+          <button
+            onClick={() => setSubTab('headings')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${subTab === 'headings'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-slate-400 hover:text-white'
+              }`}
+          >
+            Heading Labels
           </button>
         </div>
       </div>
@@ -527,6 +559,10 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
         </div>
       )}
 
+      {subTab === 'headings' && (
+        <EntryHeadingsForm sections={sections} onRefresh={onRefresh} showToast={showToast} />
+      )}
+
       {/* Experience Modal */}
       {isExpModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn overflow-y-auto">
@@ -609,6 +645,34 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
               </div>
 
               <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Employment Type (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Full-time"
+                  value={expFormData.employmentType || ''}
+                  onChange={(e) => setExpFormData({ ...expFormData, employmentType: e.target.value })}
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
+                />
+              </div>
+
+              <SupervisorsField
+                label="Supervised By"
+                addLabel="Add Supervisor"
+                people={expFormData.supervisors || []}
+                onChange={(supervisors) => setExpFormData({ ...expFormData, supervisors })}
+              />
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Project</label>
+                <input
+                  type="text"
+                  value={expFormData.project || ''}
+                  onChange={(e) => setExpFormData({ ...expFormData, project: e.target.value })}
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
+                />
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">Description</label>
                 <textarea
                   rows={3}
@@ -616,10 +680,11 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
                   onChange={(e) => setExpFormData({ ...expFormData, description: e.target.value })}
                   className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white resize-y"
                 />
+                <p className="mt-1 text-xs text-slate-400">Start a line with a hyphen and a space to make it a bullet.</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Highlights (one per line)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Key Contributions (one per line)</label>
                 <textarea
                   rows={3}
                   value={highlightsInput}
@@ -629,7 +694,7 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Skills (comma separated)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Technologies (comma separated)</label>
                 <input
                   type="text"
                   value={skillsInput}
@@ -812,11 +877,33 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Result / Honors</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Location</label>
                 <input
                   type="text"
-                  placeholder="e.g. CGPA 3.92 / 4.00"
+                  placeholder="e.g. Dinajpur, Bangladesh"
+                  value={eduFormData.location || ''}
+                  onChange={(e) => setEduFormData({ ...eduFormData, location: e.target.value })}
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Department (Optional)</label>
+                <input
+                  type="text"
+                  value={eduFormData.department || ''}
+                  onChange={(e) => setEduFormData({ ...eduFormData, department: e.target.value })}
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
+                />
+              </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">CGPA / Result</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 3.92 / 4.00"
                   value={eduFormData.result || ''}
                   onChange={(e) => setEduFormData({ ...eduFormData, result: e.target.value })}
                   className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
@@ -824,22 +911,42 @@ export const TimelineTab: React.FC<TimelineTabProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Thesis / Dissertation Title</label>
-                <input
-                  type="text"
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Dissertation / Thesis Title</label>
+                <textarea
+                  rows={2}
                   value={eduFormData.thesis || ''}
                   onChange={(e) => setEduFormData({ ...eduFormData, thesis: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white resize-y"
                 />
+                <p className="mt-1 text-xs text-slate-400">Start a line with a hyphen and a space to make it a bullet.</p>
+              </div>
+
+              <SupervisorsField
+                label="Advisors"
+                addLabel="Add Advisor"
+                people={eduFormData.advisors || []}
+                onChange={(advisors) => setEduFormData({ ...eduFormData, advisors })}
+              />
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Synopsis</label>
+                <textarea
+                  rows={4}
+                  value={eduFormData.synopsis || ''}
+                  onChange={(e) => setEduFormData({ ...eduFormData, synopsis: e.target.value })}
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white resize-y"
+                />
+                <p className="mt-1 text-xs text-slate-400">Start a line with a hyphen and a space to make it a bullet.</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Advisor / Supervisor</label>
-                <input
-                  type="text"
-                  value={eduFormData.advisor || ''}
-                  onChange={(e) => setEduFormData({ ...eduFormData, advisor: e.target.value })}
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white"
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Relevant Coursework</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Algorithms, Database Systems"
+                  value={eduFormData.coursework || ''}
+                  onChange={(e) => setEduFormData({ ...eduFormData, coursework: e.target.value })}
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-slate-900 border border-slate-700 rounded-xl text-white resize-y"
                 />
               </div>
 

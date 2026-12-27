@@ -1,25 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { LongText } from './LongText';
 import { createPortal } from 'react-dom';
 import { ScrollReveal } from './ScrollReveal';
 import {
   Briefcase,
   GraduationCap,
-  Calendar,
-  MapPin,
-  CheckCircle,
-  ChevronRight,
-  BookOpen,
   Columns2,
   ChevronLeft,
-  PanelRightClose,
-  FileText,
-  Image as ImageIcon,
-  Link2,
   ExternalLink,
-  ShieldCheck,
   X
 } from 'lucide-react';
-import { Experience, Education, ExperienceAttachment, SectionConfig } from '../types';
+import { Experience, Education, ExperienceAttachment, SectionConfig, EntryHeadings, Supervisor, DEFAULT_ENTRY_HEADINGS } from '../types';
+import { labelResult } from '../utils/educationResult';
 import { SectionHeader } from './SectionHeader';
 
 const parseDateForSort = (dateStr: string): number => {
@@ -49,8 +41,6 @@ const getPreviewSrc = (att: ExperienceAttachment): string => {
   }
   return driveId ? `https://drive.google.com/file/d/${driveId}/preview` : att.url;
 };
-
-const ATTACHMENT_ICONS = { pdf: FileText, image: ImageIcon, link: Link2 };
 
 const DocumentViewer: React.FC<{
   attachment: ExperienceAttachment;
@@ -108,6 +98,90 @@ const DocumentViewer: React.FC<{
   );
 };
 
+const CARD_CLASS = 'p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors duration-300';
+const CARD_BODY_CLASS = 'mt-3.5 pt-3.5 border-t border-slate-200 dark:border-slate-800 space-y-3.5 empty:hidden';
+const ENTRY_TITLE_CLASS = 'font-sans text-base sm:text-lg font-bold tracking-tight leading-snug text-brand-600 dark:text-brand-400';
+const ORGANIZATION_CLASS = 'text-sm font-semibold leading-snug text-slate-900 dark:text-white';
+const EMPHASIS_CLASS = 'text-[13px] font-semibold leading-normal text-slate-900 dark:text-white';
+const PERSON_CLASS = 'font-semibold text-[#a84b08] dark:text-amber-400';
+const MUTED_CLASS = 'text-[13px] text-slate-600 dark:text-slate-400';
+const CHIP_CLASS = 'inline-block shrink-0 px-2.5 py-1 rounded-md border text-xs font-semibold';
+const DATE_CHIP_CLASS = `${CHIP_CLASS} bg-brand-50 border-brand-200 text-brand-700 dark:bg-brand-950 dark:border-brand-800 dark:text-brand-300`;
+const SOLID_CHIP_CLASS = `${CHIP_CLASS} bg-brand-600 border-brand-600 text-white`;
+const PROOF_LINK_CLASS = 'py-0.5 text-left text-[13px] font-semibold text-brand-600 dark:text-brand-400 underline underline-offset-4 hover:text-brand-800 dark:hover:text-brand-300 cursor-pointer';
+const COLUMN_TITLE_CLASS = 'pb-3 border-b-2 border-brand-200 dark:border-brand-800 font-sans text-sm sm:text-base font-bold tracking-wide uppercase text-slate-900 dark:text-white';
+
+/**
+ * Top of every card: title on the left, date on the right, then the organization.
+ * The location sits across from the organization, or below it with `stackLocation`.
+ */
+const EntryHeader: React.FC<{
+  title: string;
+  titleNote?: string;
+  date: string;
+  isCurrent?: boolean;
+  organization: string;
+  location?: string;
+  department?: string;
+  logoUrl?: string;
+  stackLocation?: boolean;
+  children?: React.ReactNode;
+}> = ({ title, titleNote, date, isCurrent, organization, location, department, logoUrl, stackLocation, children }) => (
+  <div className="flex items-start gap-3.5">
+    {logoUrl && (
+      <div className="w-11 h-11 shrink-0 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center">
+        <img src={logoUrl} alt={`${organization} logo`} className="w-full h-full object-contain p-1" />
+      </div>
+    )}
+    <div className="flex-1 min-w-0 space-y-1.5">
+      <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-x-4 gap-y-2">
+        <h4 className={ENTRY_TITLE_CLASS}>
+          {title}
+          {titleNote && (
+            <span className="ml-1.5 text-[13px] font-normal tracking-normal text-slate-600 dark:text-slate-400">({titleNote})</span>
+          )}
+        </h4>
+        <span className={isCurrent ? SOLID_CHIP_CLASS : DATE_CHIP_CLASS}>{date}</span>
+      </div>
+      <div className="flex flex-wrap sm:flex-nowrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className={ORGANIZATION_CLASS}>{organization}</span>
+        {location && !stackLocation && <span className={`shrink-0 ${MUTED_CLASS}`}>{location}</span>}
+      </div>
+      {department && <div className={MUTED_CLASS}>{department}</div>}
+      {location && stackLocation && <div className={MUTED_CLASS}>{location}</div>}
+      {children}
+    </div>
+  </div>
+);
+
+const EntryField: React.FC<{ heading: string; children: React.ReactNode }> = ({ heading, children }) => (
+  <div className="space-y-1">
+    <h5 className="font-sans text-xs font-bold uppercase tracking-[0.05em] text-brand-600 dark:text-brand-400">{heading}</h5>
+    {children}
+  </div>
+);
+
+const SupervisorList: React.FC<{ people: Supervisor[] }> = ({ people }) => (
+  <ul className="space-y-1">
+    {people.map((person, idx) => (
+      <li key={idx} className={MUTED_CLASS}>
+        <span className={PERSON_CLASS}>{person.name}</span>
+        {person.designation && <>, {person.designation}</>}
+      </li>
+    ))}
+  </ul>
+);
+
+const SkillTags: React.FC<{ skills: string[] }> = ({ skills }) => (
+  <div className="flex flex-wrap gap-2 pt-1">
+    {skills.map((skill, idx) => (
+      <span key={idx} className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300">
+        {skill}
+      </span>
+    ))}
+  </div>
+);
+
 interface ExperienceSectionProps {
   experience: Experience[];
   education: Education[];
@@ -132,6 +206,11 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   const contentRef = useRef<HTMLDivElement>(null);
   const [contentHeight, setContentHeight] = useState(0);
 
+  const headings = { ...DEFAULT_ENTRY_HEADINGS };
+  for (const key of Object.keys(headings) as (keyof EntryHeadings)[]) {
+    headings[key] = sectionConfig?.entryHeadings?.[key]?.trim() || headings[key];
+  }
+
   const visibleExperiences = (experience || []).filter(e => e.showInFrontend !== false);
   const visibleEducation = (education || []).filter(e => e.showInFrontend !== false);
 
@@ -140,20 +219,14 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   const firstBatch = visibleExperiences.slice(0, initialCount);
   const secondBatch = visibleExperiences.slice(initialCount);
 
+  // Keeps the "show more" area as tall as its content, also when "See more" opens inside a card
   useEffect(() => {
-    const updateHeight = () => {
-      if (contentRef.current) {
-        setContentHeight(contentRef.current.scrollHeight);
-      }
-    };
-    updateHeight();
-    window.addEventListener('resize', updateHeight);
-    const timer = setTimeout(updateHeight, 550);
-    return () => {
-      window.removeEventListener('resize', updateHeight);
-      clearTimeout(timer);
-    };
-  }, [visibleExperiences, expanded, hideEducation]);
+    const content = contentRef.current;
+    if (!content) return;
+    const observer = new ResizeObserver(() => setContentHeight(content.offsetHeight));
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [hasMore]);
 
   const handleToggle = () => {
     if (expanded) {
@@ -172,158 +245,102 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     return null;
   }
 
-  const renderExperienceCard = (exp: Experience, idx: number) => (
-    <ScrollReveal key={exp.id} direction="stack" bidirectional delay={idx * 0.08}>
-      <div
-        className="p-5 sm:p-6 rounded-2xl bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-500 transition-all duration-300 ease-out hover:-translate-y-1.5 space-y-3.5 relative group shadow-md shadow-slate-200/70 dark:shadow-slate-950/50 hover:shadow-2xl hover:shadow-slate-300/60 dark:hover:shadow-[0_20px_40px_-15px_rgba(245,158,11,0.2)]"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-start gap-3.5">
-            {exp.logoUrl && (
-              <div className="w-11 h-11 shrink-0 rounded-lg overflow-hidden border border-slate-200 shadow-sm bg-white flex items-center justify-center">
-                <img
-                  src={exp.logoUrl}
-                  alt={`${exp.organization} logo`}
-                  className="w-full h-full object-contain p-1"
-                />
-              </div>
+  const renderExperienceCard = (exp: Experience, idx: number) => {
+    const proofDocs = (exp.attachments || []).filter(a => a.showInFrontend !== false && a.url);
+    const roles = [...(exp.roles || [])].sort((a, b) => getRoleEndDate(b.period) - getRoleEndDate(a.period));
+
+    return (
+      <ScrollReveal key={exp.id} direction="stack" bidirectional delay={idx * 0.08}>
+        <article className={CARD_CLASS}>
+          <EntryHeader
+            title={exp.role}
+            titleNote={exp.employmentType}
+            date={exp.period}
+            isCurrent={exp.current}
+            organization={exp.organization}
+            location={exp.location}
+            department={exp.department}
+            logoUrl={exp.logoUrl}
+          />
+
+          <div className={CARD_BODY_CLASS}>
+            {exp.supervisors && exp.supervisors.length > 0 && (
+              <EntryField heading={headings.supervisor}>
+                <SupervisorList people={exp.supervisors} />
+              </EntryField>
             )}
-            <div>
-              <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors leading-snug">
-                {exp.role}
-              </h4>
-              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                {exp.organization}
-              </div>
-            </div>
-          </div>
 
-          <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] font-mono text-amber-700 dark:text-amber-300 shrink-0">
-            <Calendar className="w-3 h-3" />
-            <span>{exp.period}</span>
-          </span>
-        </div>
+            {exp.project && (
+              <EntryField heading={headings.project}>
+                <p className={EMPHASIS_CLASS}>{exp.project}</p>
+              </EntryField>
+            )}
 
-        {exp.location && (
-          <div className="flex items-center space-x-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
-            <MapPin className="w-3.5 h-3.5 text-slate-400" />
-            <span>{exp.location}</span>
-          </div>
-        )}
+            {exp.description?.trim() && (
+              <EntryField heading={headings.description}>
+                <LongText texts={[exp.description]} surface="frontend" plainBullets />
+              </EntryField>
+            )}
 
-        {exp.description && (
-          <p className="text-xs sm:text-sm text-slate-900 dark:text-slate-200 font-light leading-relaxed">
-            {exp.description}
-          </p>
-        )}
+            {exp.highlights?.length > 0 && (
+              <EntryField heading={headings.contributions}>
+                <LongText texts={[]} highlights={exp.highlights} surface="frontend" plainBullets />
+              </EntryField>
+            )}
 
-        {exp.highlights && exp.highlights.length > 0 && (
-          <ul className="pt-2 space-y-1.5 border-t border-slate-100 dark:border-slate-800">
-            {exp.highlights.map((item, hIdx) => (
-              <li key={hIdx} className="flex items-start space-x-2 text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 font-light">
-                <ChevronRight className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+            {exp.skills && exp.skills.length > 0 && (
+              <EntryField heading={headings.skills}>
+                <SkillTags skills={exp.skills} />
+              </EntryField>
+            )}
 
-        {exp.skills && exp.skills.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2">
-            {exp.skills.map((skill, sIdx) => (
-              <span key={sIdx} className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold uppercase tracking-widest">
-                {skill}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Progressive Multi-Role Career Timeline */}
-        {exp.roles && exp.roles.length > 0 && (
-          <div className="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800 relative">
-            {/* Vertical Line */}
-            <div className="absolute left-[7px] top-7 bottom-3 w-[2px] bg-slate-200 dark:bg-slate-700" />
-
-            <div className="relative space-y-5">
-              {[...exp.roles].sort((a, b) => getRoleEndDate(b.period) - getRoleEndDate(a.period)).map((role, rIdx) => (
-                <div key={rIdx} className="relative flex items-start gap-4">
-                  <div className="absolute left-0 w-4 h-4 rounded-full border-[3px] border-white dark:border-slate-900 bg-slate-300 dark:bg-slate-600 mt-1 z-10" />
-                  <div className="ml-8 w-full space-y-1.5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h5 className="text-sm font-bold text-slate-900 dark:text-white">{role.title}</h5>
-                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm text-[10px] font-mono text-slate-600 dark:text-slate-300">
-                        <span>{role.period}</span>
-                      </span>
+            {roles.length > 0 && (
+              <EntryField heading={headings.roles}>
+                <div className="space-y-3 pt-0.5">
+                  {roles.map((role, rIdx) => (
+                    <div key={role.id || rIdx} className="space-y-1.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                        <h6 className={`font-sans ${EMPHASIS_CLASS}`}>{role.title}</h6>
+                        <span className={MUTED_CLASS}>{role.period}</span>
+                      </div>
+                      {role.location && role.location !== exp.location && <div className={MUTED_CLASS}>{role.location}</div>}
+                      <LongText texts={[role.description]} highlights={role.highlights} surface="frontend" plainBullets />
+                      {role.skills && role.skills.length > 0 && <SkillTags skills={role.skills} />}
                     </div>
-                    {role.location && (
-                      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        {role.location}
-                      </div>
-                    )}
-                    {role.description && (
-                      <p className="text-xs text-slate-900 dark:text-slate-200 font-light leading-relaxed">
-                        {role.description}
-                      </p>
-                    )}
-                    {role.highlights && role.highlights.length > 0 && (
-                      <ul className="pt-1 space-y-1 border-t border-slate-100 dark:border-slate-800 mt-2">
-                        {role.highlights.map((item, hIdx) => (
-                          <li key={hIdx} className="flex items-start space-x-2 text-xs text-slate-600 dark:text-slate-300 font-light">
-                            <ChevronRight className="w-3 h-3 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {role.skills && role.skills.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1 pt-1.5">
-                        {role.skills.map((skill, sIdx) => (
-                          <span key={sIdx} className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[10px] font-semibold uppercase tracking-wider">
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </EntryField>
+            )}
 
-        {/* Proof documents */}
-        {(() => {
-          const docs = (exp.attachments || []).filter(a => a.showInFrontend !== false && a.url);
-          if (docs.length === 0) return null;
-          return (
-            <div className="pt-3 mt-1 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-widest text-emerald-700 dark:text-emerald-400 mr-1">
-                <ShieldCheck className="w-3.5 h-3.5" /> Proof
-              </span>
-              {docs.map(doc => {
-                const Icon = ATTACHMENT_ICONS[doc.type] || FileText;
-                const chipClass = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors";
-                return doc.type === 'link' ? (
-                  <a key={doc.id} href={doc.url} target="_blank" rel="noopener noreferrer" className={chipClass}>
-                    <Icon className="w-3.5 h-3.5" /> {doc.label} <ExternalLink className="w-3 h-3 opacity-60" />
-                  </a>
-                ) : (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => setOpenDoc({ attachment: doc, context: `${exp.role} · ${exp.organization}` })}
-                    className={chipClass}
-                  >
-                    <Icon className="w-3.5 h-3.5" /> {doc.label}
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })()}
-      </div>
-    </ScrollReveal>
-  );
+            {proofDocs.length > 0 && (
+              <EntryField heading={headings.proof}>
+                <ul className="space-y-1">
+                  {proofDocs.map(doc => {
+                    const label = `${doc.label}${doc.type === 'pdf' ? ' (PDF)' : ''}`;
+                    return (
+                      <li key={doc.id}>
+                        {doc.type === 'link' ? (
+                          <a href={doc.url} target="_blank" rel="noopener noreferrer" className={PROOF_LINK_CLASS}>{label}</a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setOpenDoc({ attachment: doc, context: `${exp.role}, ${exp.organization}` })}
+                            className={PROOF_LINK_CLASS}
+                          >
+                            {label}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </EntryField>
+            )}
+          </div>
+        </article>
+      </ScrollReveal>
+    );
+  };
 
   return (
     <section className={`py-8 sm:py-12 border-t border-slate-200 dark:border-slate-800 transition-colors duration-300 ${isAlt ? 'bg-slate-50/70 dark:bg-[#111827]' : 'bg-white dark:bg-[#0B0F17]'}`} id="experience">
@@ -336,13 +353,11 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
           defaultTopText="CAREER & ACADEMIA"
           defaultDescription="Research appointments, industry software engineering roles, and academic qualifications."
           icon={Briefcase}
-          theme="amber"
+          theme="brand"
           titleGradientNode={
             <>
               Experience &{' '}
-              <span className="bg-gradient-to-r from-amber-600 via-orange-600 to-indigo-600 bg-clip-text text-transparent dark:from-amber-400 dark:via-orange-300 dark:to-indigo-400">
-                Education
-              </span>
+              <span className="text-brand-600 dark:text-brand-400">Education</span>
             </>
           }
         >
@@ -350,7 +365,7 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
           <button
             onClick={() => setHideEducation(!hideEducation)}
             className={`p-2 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs ${!hideEducation
-                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700/80 hover:bg-amber-500/20'
+                ? 'bg-brand-50 text-brand-600 border-brand-200 hover:bg-brand-100 dark:bg-brand-950 dark:text-brand-400 dark:border-brand-800'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-600'
               }`}
             title={hideEducation ? "Split View (Show Education)" : "Full Experience (Hide Education)"}
@@ -372,14 +387,7 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
             className="flex-1 min-w-0 space-y-6 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
           >
             {/* Top Left Experience Header */}
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center space-x-2">
-                <Briefcase className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <h3 className="text-sm font-mono tracking-wider text-slate-700 dark:text-slate-300 uppercase font-semibold">
-                  {sectionConfig?.experienceColumnTitle || 'Relevant Experiences'}
-                </h3>
-              </div>
-            </div>
+            <h3 className={COLUMN_TITLE_CLASS}>{sectionConfig?.experienceColumnTitle || 'Relevant Experiences'}</h3>
 
             {/* Experience Cards Stack: Initial Batch (Up to 2) */}
             <div className="space-y-5">
@@ -390,11 +398,10 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
             {hasMore && (
               <div className="relative mt-6 sm:mt-8">
                 <div
-                  ref={contentRef}
                   className="overflow-hidden transition-[max-height] duration-500 ease-in-out"
                   style={{ maxHeight: expanded ? `${contentHeight}px` : '0px' }}
                 >
-                  <div className="space-y-5 pb-6">
+                  <div ref={contentRef} className="space-y-5 pb-6">
                     {secondBatch.map((exp, idx) => renderExperienceCard(exp, initialCount + idx))}
                   </div>
                 </div>
@@ -438,105 +445,59 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
           <div
             className={`shrink-0 overflow-hidden lg:sticky lg:top-24 self-start transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${hideEducation
                 ? 'hidden lg:block lg:w-[60px]'
-                : 'w-full lg:w-[410px] xl:w-[440px]'
+                : 'w-full lg:w-[410px] xl:w-[488px]'
               }`}
           >
             {/* Expanded Academic Education View */}
             <div
-              className={`w-full lg:w-[410px] xl:w-[440px] space-y-6 transition-all duration-400 ease-out ${hideEducation
+              className={`w-full lg:w-[410px] xl:w-[488px] space-y-6 transition-all duration-400 ease-out ${hideEducation
                   ? 'opacity-0 translate-x-12 pointer-events-none absolute top-0 right-0'
                   : 'opacity-100 translate-x-0 relative'
                 }`}
             >
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center space-x-2">
-                  <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <h3 className="text-sm font-mono tracking-wider text-slate-700 dark:text-slate-300 uppercase font-semibold">
-                    {sectionConfig?.educationColumnTitle || 'Academic Education'}
-                  </h3>
-                </div>
-                {/* Clean header without "1 Degree" as requested */}
-                <button
-                  onClick={() => setHideEducation(true)}
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Hide Education column"
-                >
-                  <PanelRightClose className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <h3 className={COLUMN_TITLE_CLASS}>{sectionConfig?.educationColumnTitle || 'Academic Education'}</h3>
 
               <div className="space-y-5">
                 {visibleEducation.map((edu, idx) => (
                   <ScrollReveal key={edu.id} direction="stack" bidirectional delay={idx * 0.1}>
-                    <div
-                      className="p-5 sm:p-6 rounded-2xl bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all duration-300 ease-out hover:-translate-y-1.5 space-y-4 shadow-md shadow-slate-200/70 dark:shadow-slate-950/50 hover:shadow-2xl hover:shadow-slate-300/60 dark:hover:shadow-[0_20px_40px_-15px_rgba(99,102,241,0.2)] group relative overflow-hidden"
-                    >
-                      {/* Subtle Corner Ambient Mesh */}
-                      <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-bl from-indigo-500/10 via-purple-500/5 to-transparent rounded-bl-full pointer-events-none" />
+                    <article className={CARD_CLASS}>
+                      <EntryHeader
+                        title={edu.degree}
+                        date={edu.year}
+                        organization={edu.institution}
+                        location={edu.location}
+                        department={edu.department}
+                        stackLocation
+                      >
+                        {edu.result && <span className={DATE_CHIP_CLASS}>{labelResult(edu.result, 'CGPA:')}</span>}
+                      </EntryHeader>
 
-                      <div className="flex flex-wrap items-start justify-between gap-2 relative z-10">
-                        <div className="space-y-1">
-                          <h4 className="text-base sm:text-[17px] font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-snug">
-                            {edu.degree}
-                          </h4>
-                          <div className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-                            {edu.institution}
-                          </div>
-                        </div>
-
-                        <span className="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[11px] font-mono text-indigo-700 dark:text-indigo-300 shrink-0">
-                          {edu.year}
-                        </span>
-                      </div>
-
-                      {/* Location & Result Status */}
-                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500 dark:text-slate-400 relative z-10">
-                        {edu.location && (
-                          <div className="flex items-center space-x-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{edu.location}</span>
-                          </div>
+                      <div className={CARD_BODY_CLASS}>
+                        {edu.thesis && (
+                          <EntryField heading={headings.thesis}>
+                            {/* A title is emphasised; older entries may hold a whole write-up here */}
+                            {edu.thesis.includes('\n') || edu.thesis.length > 200
+                              ? <LongText texts={[edu.thesis]} surface="frontend" plainBullets />
+                              : <p className={EMPHASIS_CLASS}>{edu.thesis}</p>}
+                          </EntryField>
                         )}
-                        {edu.result && (
-                          <div className="inline-flex items-center space-x-1 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800 font-semibold text-[11px]">
-                            <CheckCircle className="w-3 h-3 text-emerald-500" />
-                            <span>{edu.result}</span>
-                          </div>
+                        {edu.advisors && edu.advisors.length > 0 && (
+                          <EntryField heading={headings.advisor}>
+                            <SupervisorList people={edu.advisors} />
+                          </EntryField>
+                        )}
+                        {edu.synopsis?.trim() && (
+                          <EntryField heading={headings.synopsis}>
+                            <LongText texts={[edu.synopsis]} surface="frontend" plainBullets />
+                          </EntryField>
+                        )}
+                        {edu.coursework && (
+                          <EntryField heading={headings.coursework}>
+                            <SkillTags skills={edu.coursework.split(',').map(course => course.trim().replace(/\.$/, '')).filter(Boolean)} />
+                          </EntryField>
                         )}
                       </div>
-
-                      {/* Dissertation / Thesis Highlight Card */}
-                      {edu.thesis && (
-                        <div className="p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 space-y-1.5 relative z-10">
-                          <div className="flex items-center space-x-1.5 text-indigo-600 dark:text-indigo-400 text-[11px] font-mono font-bold uppercase tracking-wider">
-                            <BookOpen className="w-3.5 h-3.5" />
-                            <span>Dissertation / Thesis</span>
-                          </div>
-                          <p className="text-xs text-slate-700 dark:text-slate-300 italic font-light leading-relaxed">
-                            {edu.thesis}
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Relevant Coursework Tag Chips */}
-                      {edu.coursework && (
-                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 relative z-10">
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                            Relevant Coursework:
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {edu.coursework.split(',').map((course, cIdx) => (
-                              <span
-                                key={cIdx}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-mono"
-                              >
-                                {course.trim()}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    </article>
                   </ScrollReveal>
                 ))}
               </div>
@@ -551,22 +512,22 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
             >
               <button
                 onClick={() => setHideEducation(false)}
-                className="group relative flex flex-col items-center gap-3 py-5 px-2 rounded-2xl border-2 border-dashed border-indigo-300 dark:border-indigo-800/80 hover:border-indigo-500 dark:hover:border-indigo-400 bg-indigo-50/40 dark:bg-indigo-950/20 hover:bg-indigo-50/80 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 transition-all duration-300 cursor-pointer shadow-xs hover:shadow-md w-[56px]"
+                className="group relative flex flex-col items-center gap-3 py-5 px-2 rounded-2xl border-2 border-dashed border-brand-300 dark:border-brand-800/80 hover:border-brand-500 dark:hover:border-brand-400 bg-brand-50/40 dark:bg-brand-950/20 hover:bg-brand-50/80 dark:hover:bg-brand-950/50 text-brand-600 dark:text-brand-400 transition-all duration-300 cursor-pointer shadow-xs hover:shadow-md w-[56px]"
                 title="Click to unhide Education and restore side-by-side view"
                 id="unhide-education-strip-btn"
               >
-                <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
-                  <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-brand-200 dark:border-brand-700 flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
+                  <GraduationCap className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                 </div>
 
                 {/* Distinct Bordered Text: Education Hidden */}
-                <div className="px-1.5 py-3 rounded-lg border border-indigo-200 dark:border-indigo-700/80 bg-white/95 dark:bg-slate-900/90 shadow-xs group-hover:border-indigo-400 dark:group-hover:border-indigo-500 transition-colors">
-                  <span className="text-[11px] font-mono font-bold tracking-widest uppercase [writing-mode:vertical-rl] rotate-180 block select-none text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                <div className="px-1.5 py-3 rounded-lg border border-brand-200 dark:border-brand-700/80 bg-white/95 dark:bg-slate-900/90 shadow-xs group-hover:border-brand-400 dark:group-hover:border-brand-500 transition-colors">
+                  <span className="text-[11px] font-mono font-bold tracking-widest uppercase [writing-mode:vertical-rl] rotate-180 block select-none text-slate-700 dark:text-slate-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                     {sectionConfig?.educationHiddenText || 'Education Hidden'}
                   </span>
                 </div>
 
-                <div className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform text-indigo-600 dark:text-indigo-400">
+                <div className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900/60 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform text-brand-600 dark:text-brand-400">
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </div>
               </button>
@@ -578,7 +539,7 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
             <div className="lg:hidden w-full flex justify-center pt-2">
               <button
                 onClick={() => setHideEducation(false)}
-                className="inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-mono shadow-xs cursor-pointer"
+                className="inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-dashed border-brand-300 dark:border-brand-700 bg-brand-50/60 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-mono shadow-xs cursor-pointer"
               >
                 <GraduationCap className="w-3.5 h-3.5" />
                 <span className="font-semibold">{sectionConfig?.educationHiddenText || 'Education Hidden'} — Tap to Unhide</span>

@@ -2,7 +2,6 @@ import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
-import * as cheerio from 'cheerio';
 import { createServer as createViteServer } from 'vite';
 import { db, reloadEnvironmentVariables, REORDERABLE_COLLECTIONS, ReorderableCollection } from './src/server/db.ts';
 
@@ -14,6 +13,7 @@ import {
   fetchSemanticScholarPapers,
   fetchByDOI
 } from './src/server/academicImporter.ts';
+import { syncCitations } from './src/server/citationSync.ts';
 
 // In-memory token store for sessions
 const ACTIVE_SESSIONS = new Map<string, { username: string; expiresAt: number }>();
@@ -172,53 +172,11 @@ async function startServer() {
     });
   });
 
-  // --- Scholar Sync API ---
-  app.get('/api/scholar/sync', async (req: Request, res: Response) => {
-    try {
-      const scholarUrl = req.query.url as string;
-      if (!scholarUrl) {
-        return res.status(400).json({ success: false, message: 'Google Scholar URL is required.' });
-      }
-
-      // We'll use cheerio to scrape the public Google Scholar profile
-
-      const response = await fetch(scholarUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept-Language': 'en-US,en;q=0.9',
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(`Scholar responded with status: ${response.status}`);
-      }
-
-      const html = await response.text();
-      const $ = cheerio.load(html);
-
-      const citationsMap: Record<string, number> = {};
-
-      // Parse the table rows containing papers
-      $('.gsc_a_tr').each((i: number, el: any) => {
-        const title = $(el).find('.gsc_a_at').text().trim();
-        const citationText = $(el).find('.gsc_a_ac').text().trim();
-        const citationCount = parseInt(citationText, 10);
-
-        if (title && !isNaN(citationCount)) {
-          citationsMap[title.toLowerCase()] = citationCount;
-        }
-      });
-
-      res.json({ success: true, data: citationsMap, message: 'Successfully fetched citations from Google Scholar.' });
-    } catch (err: any) {
-      console.error("Scholar sync error:", err.message);
-      // Fallback response so frontend doesn't crash, since Google often returns 429
-      res.status(500).json({
-        success: false,
-        message: 'Could not reach Google Scholar directly. It may be temporarily blocking automated requests.',
-        error: err.message
-      });
-    }
+  // --- Citation Sync API ---
+  // Called by the site after it has loaded. Takes no input, so visitors can't influence the saved counts.
+  app.post('/api/citations/sync', async (_req: Request, res: Response) => {
+    const result = await syncCitations();
+    res.json({ success: result.status !== 'failed', ...result });
   });
 
   // --- Protected Admin CRUD Endpoints ---

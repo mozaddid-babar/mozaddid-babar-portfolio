@@ -63,6 +63,13 @@ export async function fetchPortfolioData(): Promise<PortfolioData> {
   return json.data;
 }
 
+/** Asks the server to look for new citations and save them. */
+export async function requestCitationSync(): Promise<void> {
+  const res = await fetch(`${API_BASE}/citations/sync`, { method: 'POST' });
+  const json = await res.json();
+  if (!json.success) throw new Error(json.message || 'Failed to check citations');
+}
+
 export async function submitContactMessage(data: { name: string; email: string; subject: string; message: string }) {
   const res = await fetch(`${API_BASE}/contact`, {
     method: 'POST',

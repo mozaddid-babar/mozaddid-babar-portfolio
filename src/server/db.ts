@@ -58,7 +58,8 @@ import {
   SectionConfig,
   DEFAULT_SECTIONS,
   ResearchPillar,
-  CvSettings
+  CvSettings,
+  Supervisor
 } from '../types';
 
 export const REORDERABLE_COLLECTIONS = ['references', 'projects', 'experience', 'education', 'trainings'] as const;
@@ -553,6 +554,50 @@ const DEFAULT_PORTFOLIO_DATA: PortfolioData = {
   sections: DEFAULT_SECTIONS
 };
 
+/** Older entries hold one supervisor or advisor as plain text; newer ones hold a list. */
+function toSupervisorList(name?: string, designation?: string): Supervisor[] {
+  return name?.trim() ? [{ name: name.trim(), designation: designation?.trim() || '' }] : [];
+}
+
+function normalizeExperience(raw: any): Experience {
+  const { supervisor, supervisorDetails, ...exp } = raw;
+  if (supervisor !== undefined && !exp.supervisors) {
+    exp.supervisors = toSupervisorList(supervisor, supervisorDetails);
+  }
+  return splitLabelledDescription(exp);
+}
+
+function normalizeEducation(raw: any): Education {
+  const { advisor, ...edu } = raw;
+  if (advisor !== undefined && !edu.advisors) edu.advisors = toSupervisorList(advisor);
+  return edu;
+}
+
+/**
+ * The oldest entries kept "Project: ..." and "Supervised By: ..." as lines of the description.
+ * Moves those lines into their own fields; entries that already have the fields are left alone.
+ */
+function splitLabelledDescription(exp: Experience): Experience {
+  if (exp.project !== undefined || exp.supervisors !== undefined || !exp.description) return exp;
+  let project: string | undefined;
+  const supervisors: Supervisor[] = [];
+  const rest = exp.description.split(/\r?\n/).filter(line => {
+    const match = line.trim().match(/^(project|supervised by)\s*:\s*(.+)$/i);
+    if (!match) return true;
+    const [, label, value] = match;
+    if (label.toLowerCase() === 'project') {
+      if (project !== undefined) return true;
+      project = value;
+    } else {
+      const [name, ...designation] = value.split(',');
+      supervisors.push(...toSupervisorList(name, designation.join(',')));
+    }
+    return false;
+  });
+  if (project === undefined && supervisors.length === 0) return exp;
+  return { ...exp, project: project ?? '', supervisors, description: rest.join('\n').trim() };
+}
+
 export class PortfolioDatabase {
   private data: PortfolioData;
   private mongoClient: MongoClient | null = null;
@@ -672,8 +717,8 @@ export class PortfolioDatabase {
       },
       publications: Array.isArray(parsed.publications) ? parsed.publications : DEFAULT_PORTFOLIO_DATA.publications,
       projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_PORTFOLIO_DATA.projects,
-      experience: Array.isArray(parsed.experience) ? parsed.experience : DEFAULT_PORTFOLIO_DATA.experience,
-      education: Array.isArray(parsed.education) ? parsed.education : DEFAULT_PORTFOLIO_DATA.education,
+      experience: Array.isArray(parsed.experience) ? parsed.experience.map(normalizeExperience) : DEFAULT_PORTFOLIO_DATA.experience,
+      education: Array.isArray(parsed.education) ? parsed.education.map(normalizeEducation) : DEFAULT_PORTFOLIO_DATA.education,
       skillGroups: Array.isArray(parsed.skillGroups) ? parsed.skillGroups : DEFAULT_PORTFOLIO_DATA.skillGroups,
       researchPillars: Array.isArray(parsed.researchPillars) ? parsed.researchPillars : INITIAL_RESEARCH_PILLARS,
       trainings: Array.isArray(parsed.trainings) ? parsed.trainings : DEFAULT_PORTFOLIO_DATA.trainings,
@@ -957,6 +1002,34 @@ export class PortfolioDatabase {
     return this.data.publications[idx];
   }
 
+  /**
+   * Saves citation counts that are higher than the stored ones; never lowers any.
+   * Only the count fields are written to MongoDB, so an admin edit saved by another
+   * instance during the (slow) Scholar request is not overwritten.
+   */
+  public async raiseCitationCounts(countsById: Record<string, number>): Promise<number> {
+    await this.mongoReady;
+    const raised = this.data.publications.filter(p => countsById[p.id] > (p.citations ?? 0));
+    if (raised.length === 0) return 0;
+
+    if (this.isConnectedToMongo && this.mongoCollection) {
+      await this.flush();
+      await this.mongoCollection.updateOne(
+        { _id: 'main_portfolio' as any },
+        {
+          $max: Object.fromEntries(raised.map((p, i) => [`publications.$[p${i}].citations`, countsById[p.id]])),
+          // A new timestamp makes other serverless instances reload the document
+          $set: { updatedAt: new Date().toISOString() }
+        } as any,
+        { arrayFilters: raised.map((p, i) => ({ [`p${i}.id`]: p.id })) }
+      );
+    }
+
+    for (const pub of raised) pub.citations = countsById[pub.id];
+    this.saveLocalBackup();
+    return raised.length;
+  }
+
   public deletePublication(id: string): boolean {
     const beforeLen = this.data.publications.length;
     this.data.publications = this.data.publications.filter(p => p.id !== id);
@@ -1001,7 +1074,8 @@ export class PortfolioDatabase {
             // Keep existing tags / featured status if not specified
             featured: item.featured ?? existing.featured,
             tags: (item.tags && item.tags.length > 0) ? item.tags : existing.tags,
-            citations: item.citations !== undefined ? item.citations : existing.citations,
+            // Other sources (BibTeX, Semantic Scholar) often report fewer citations or none
+            citations: Math.max(item.citations ?? 0, existing.citations ?? 0),
             doi: item.doi || existing.doi,
             link: item.link || existing.link,
             pdfUrl: item.pdfUrl || existing.pdfUrl,

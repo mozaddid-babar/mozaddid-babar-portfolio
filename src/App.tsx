@@ -5,7 +5,7 @@ import {
   fetchAdminData,
   removeAuthToken
 } from './api';
-import { PortfolioData, Publication, SectionConfig, DEFAULT_SECTIONS } from './types';
+import { PortfolioData, SectionConfig, DEFAULT_SECTIONS } from './types';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { AboutSection } from './components/AboutSection';
@@ -28,10 +28,8 @@ import { AdminDashboard } from './components/admin/AdminDashboard';
 import { ScrollReveal } from './components/ScrollReveal';
 import { SectionMotionWrapper } from './components/motion/SectionMotionWrapper';
 import { CvPreviewModal, CvDocumentContent, generateCvPdfFromElement } from './components/CvPreviewModal';
-import { useLiveCitationCounts } from './utils/useLiveCitationCounts';
-import { applyLiveCitationCounts } from './utils/citationSync';
-
-const NO_PUBLICATIONS: Publication[] = [];
+import { useBackgroundCitationSync } from './utils/useLiveCitationCounts';
+import { withCitationTotals } from './utils/citationSync';
 
 // Keep scroll animations calm and consistent for an academic audience.
 // Set to false to use the per-section motion and hover effects chosen in the admin console.
@@ -45,7 +43,7 @@ const PageLoader = () => (
 
 export function App() {
   const [data, setData] = useState<PortfolioData | null>(null);
-  const citationCounts = useLiveCitationCounts(data?.publications ?? NO_PUBLICATIONS, data?.profile.social.scholar);
+  useBackgroundCitationSync(data !== null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [route, setRoute] = useState<'home' | 'admin'>(() => {
@@ -231,7 +229,7 @@ export function App() {
     );
   }
 
-  const displayData = applyLiveCitationCounts(data, citationCounts);
+  const displayData = withCitationTotals(data);
 
   // Admin Route View (only visible when directly accessing /admin or via secret shortcut)
   if (route === 'admin') {
@@ -249,7 +247,6 @@ export function App() {
 
     return (
       <AdminDashboard
-        citationCounts={citationCounts}
         displayData={displayData}
         data={data}
         onRefresh={loadData}
@@ -466,7 +463,7 @@ export function App() {
       />
 
       {/* Main Content Sections - dynamically ordered and filtered by showInFrontend */}
-      <main className="space-y-0 overflow-hidden" id="main-sections-container" data-html2canvas-ignore="true">
+      <main className="space-y-0 overflow-x-clip" id="main-sections-container" data-html2canvas-ignore="true">
         {visibleSections.map((sec, visibleIdx) => {
           const isAlt = visibleIdx % 2 === 1;
           return renderSection(sec, isAlt);

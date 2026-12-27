@@ -150,6 +150,12 @@ export interface ExperienceAttachment {
   showInFrontend?: boolean;
 }
 
+/** A supervisor of an experience, or an advisor of a degree. */
+export interface Supervisor {
+  name: string;
+  designation?: string; // e.g. Professor, Dept. of CSE, HSTU
+}
+
 export interface Experience {
   id: string;
   role: string;
@@ -158,6 +164,9 @@ export interface Experience {
   department?: string;
   location: string;
   period: string;
+  employmentType?: string;     // e.g. Full-time, Part-time, Contract
+  supervisors?: Supervisor[];
+  project?: string;
   description: string;
   highlights: string[];
   skills?: string[];
@@ -177,8 +186,9 @@ export interface Education {
   year: string;
   result?: string;
   thesis?: string;
+  synopsis?: string;
   coursework?: string;
-  advisor?: string;
+  advisors?: Supervisor[];
   showInFrontend?: boolean;
   showInCv?: boolean;
 }
@@ -350,6 +360,22 @@ export interface CvCategoryGroup {
   placement: CvCategoryPlacement;
 }
 
+/** Headings shown inside each Experience / Education card on the website. */
+export const DEFAULT_ENTRY_HEADINGS = {
+  supervisor: 'Supervised by',
+  project: 'Project',
+  description: 'Description',
+  contributions: 'Key contributions',
+  skills: 'Technologies',
+  roles: 'Career progression',
+  proof: 'Proof',
+  thesis: 'Dissertation / Thesis',
+  advisor: 'Advisor',
+  synopsis: 'Synopsis',
+  coursework: 'Relevant coursework'
+};
+export type EntryHeadings = typeof DEFAULT_ENTRY_HEADINGS;
+
 export interface SectionConfig {
   id: string;
   // Certifications section only: CV layout
@@ -362,6 +388,7 @@ export interface SectionConfig {
   cvEducationTitle?: string;   // Custom heading for Education if grouped with experience
   experienceColumnTitle?: string; // Custom heading for Experience column on portfolio page
   educationColumnTitle?: string;  // Custom heading for Education column on portfolio page
+  entryHeadings?: Partial<EntryHeadings>; // Experience section only: custom card headings
   educationHiddenText?: string;   // Custom text for the vertical strip when education is hidden
   topText?: string;
   description?: string;

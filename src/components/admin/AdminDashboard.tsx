@@ -50,7 +50,6 @@ import { SettingsTab } from './tabs/SettingsTab';
 interface AdminDashboardProps {
   data: PortfolioData;
   displayData: PortfolioData;
-  citationCounts: Record<string, number>;
   onRefresh: () => void;
   onLogout: () => void;
   onViewLive: () => void;
@@ -61,7 +60,6 @@ interface AdminDashboardProps {
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   data,
   displayData,
-  citationCounts,
   onRefresh,
   onLogout,
   onViewLive,
@@ -304,7 +302,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {activeTab === 'publications' && (
           <PublicationsTab
             publications={data.publications}
-            liveCitationCounts={citationCounts}
             profile={data.profile}
             onRefresh={onRefresh}
             showToast={showToast}
@@ -351,6 +348,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <TimelineTab
             experience={data.experience}
             education={data.education}
+            sections={data.sections || []}
             onRefresh={onRefresh}
             showToast={showToast}
           />

@@ -1,28 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Publication } from '../types';
-import { syncCitationsForPublications } from './citationSync';
+import { useEffect } from 'react';
+import { requestCitationSync } from '../api';
 
-const EMPTY_COUNTS: Record<string, number> = {};
-
-export function useLiveCitationCounts(publications: Publication[], scholarUrl?: string) {
-  const [result, setResult] = useState<{
-    publications: Publication[];
-    scholarUrl?: string;
-    counts: Record<string, number>;
-  }>();
-
+/**
+ * Once the page has fully loaded, asks the server to look for new citations.
+ * The server saves what it finds and the next page load shows it, so the
+ * counts on screen never change during a visit.
+ */
+export function useBackgroundCitationSync(dataLoaded: boolean) {
   useEffect(() => {
-    if (!publications.length) return;
-    let current = true;
-    syncCitationsForPublications(publications, scholarUrl)
-      .then(counts => {
-        if (current) setResult({ publications, scholarUrl, counts });
-      })
-      .catch(error => console.error('Failed to sync citations.', error));
-    return () => { current = false; };
-  }, [publications, scholarUrl]);
-
-  return result?.publications === publications && result.scholarUrl === scholarUrl
-    ? result.counts
-    : EMPTY_COUNTS;
+    if (!dataLoaded) return;
+    const sync = () => {
+      requestCitationSync().catch(error => console.warn('Citation check failed:', error));
+    };
+    if (document.readyState === 'complete') {
+      sync();
+      return;
+    }
+    window.addEventListener('load', sync, { once: true });
+    return () => window.removeEventListener('load', sync);
+  }, [dataLoaded]);
 }
