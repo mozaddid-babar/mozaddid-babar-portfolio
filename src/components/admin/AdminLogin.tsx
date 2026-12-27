@@ -70,7 +70,7 @@ const playErrorSound = () => {
 };
 
 interface AdminLoginProps {
-  onLoginSuccess: () => void;
+  onLoginSuccess: () => Promise<void>;
   onBackToSite: () => void;
 }
 
@@ -143,16 +143,17 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
       await loginAdmin(username, password);
       setIsSuccess(true);
       
-      if (prefersReducedMotion) {
-        setTimeout(() => {
-          onLoginSuccess();
-        }, 500);
-      } else {
-        // Wait for the full door animation
-        setTimeout(() => {
-          onLoginSuccess();
-        }, 1600);
-      }
+      // Wait for the full door animation
+      setTimeout(async () => {
+        try {
+          await onLoginSuccess();
+        } catch (err) {
+          console.error('Admin data failed to load after login:', err);
+          setIsSuccess(false);
+          setLoading(false);
+          setError('Your login is correct, but the admin data could not be loaded. Please try again.');
+        }
+      }, prefersReducedMotion ? 500 : 1600);
     } catch (err: any) {
       playErrorSound();
       setError(err.message || 'Login failed. Check your username and password.');

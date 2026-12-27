@@ -11,6 +11,7 @@ import {
   fetchByDOI
 } from './academicImporter.ts';
 import { syncCitations } from './citationSync.ts';
+import { findLargeFile, moveLargeFilesOut } from './largeFiles.ts';
 
 // ---- Stateless signed session tokens (work across serverless instances) ----
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -213,10 +214,17 @@ export function createApp() {
   app.get('/api/admin/data', verifyAuth, (req: Request, res: Response) => {
     try {
       const fullData = db.getFullData();
-      res.json({ success: true, data: fullData });
+      res.json({ success: true, data: moveLargeFilesOut(fullData) });
     } catch (err: any) {
       res.status(500).json({ success: false, message: err.message });
     }
+  });
+
+  // One uploaded image or PDF that was too large to send along with the admin data
+  app.get('/api/admin/files/:hash', verifyAuth, (req: Request, res: Response) => {
+    const file = findLargeFile(db.getFullData(), req.params.hash);
+    if (!file) return res.status(404).json({ success: false, message: 'File not found.' });
+    res.json({ success: true, data: file });
   });
 
   // Profile update

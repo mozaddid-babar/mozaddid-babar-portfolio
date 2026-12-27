@@ -121,11 +121,35 @@ export async function updateAdminCredentials(newUsername: string, newPassword?: 
 }
 
 // Admin Data API
+const FILE_REFERENCE = 'portfolio-file:';
+const fetchedFiles = new Map<string, string>(); // kept so a refresh after every save stays quick
+
+async function fetchAdminFile(reference: string): Promise<string> {
+  const known = fetchedFiles.get(reference);
+  if (known) return known;
+  const res = await authFetch(`${API_BASE}/admin/files/${reference.slice(FILE_REFERENCE.length)}`);
+  const json = await res.json();
+  if (!json.success) throw new Error(json.message || 'Failed to fetch an uploaded file');
+  fetchedFiles.set(reference, json.data);
+  return json.data;
+}
+
+/** Puts files that the server sent separately back in place, so the rest of the app never sees a reference. */
+async function restoreFiles(value: any): Promise<any> {
+  if (typeof value === 'string') return value.startsWith(FILE_REFERENCE) ? fetchAdminFile(value) : value;
+  if (Array.isArray(value)) return Promise.all(value.map(restoreFiles));
+  if (value && typeof value === 'object') {
+    const entries = await Promise.all(Object.entries(value).map(async ([k, v]) => [k, await restoreFiles(v)]));
+    return Object.fromEntries(entries);
+  }
+  return value;
+}
+
 export async function fetchAdminData(): Promise<PortfolioData> {
   const res = await authFetch(`${API_BASE}/admin/data`);
   const json = await res.json();
   if (!json.success) throw new Error(json.message || 'Failed to fetch admin data');
-  return json.data;
+  return restoreFiles(json.data);
 }
 
 // Admin Profile API

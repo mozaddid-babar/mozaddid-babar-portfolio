@@ -237,9 +237,9 @@ export function App() {
     if (!isAuth) {
       return (
         <AdminLogin
-          onLoginSuccess={() => {
-            setLoading(true);
-            loadData();
+          onLoginSuccess={async () => {
+            setData(await fetchAdminData());
+            setIsAuth(true);
           }}
           onBackToSite={() => navigateTo('home')}
         />

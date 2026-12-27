@@ -14,6 +14,7 @@ import {
   fetchByDOI
 } from './src/server/academicImporter.ts';
 import { syncCitations } from './src/server/citationSync.ts';
+import { findLargeFile, moveLargeFilesOut } from './src/server/largeFiles.ts';
 
 // In-memory token store for sessions
 const ACTIVE_SESSIONS = new Map<string, { username: string; expiresAt: number }>();
@@ -183,10 +184,17 @@ async function startServer() {
   app.get('/api/admin/data', verifyAuth, (req: Request, res: Response) => {
     try {
       const fullData = db.getFullData();
-      res.json({ success: true, data: fullData });
+      res.json({ success: true, data: moveLargeFilesOut(fullData) });
     } catch (err: any) {
       res.status(500).json({ success: false, message: err.message });
     }
+  });
+
+  // One uploaded image or PDF that was too large to send along with the admin data
+  app.get('/api/admin/files/:hash', verifyAuth, (req: Request, res: Response) => {
+    const file = findLargeFile(db.getFullData(), req.params.hash);
+    if (!file) return res.status(404).json({ success: false, message: 'File not found.' });
+    res.json({ success: true, data: file });
   });
 
   // Profile update
