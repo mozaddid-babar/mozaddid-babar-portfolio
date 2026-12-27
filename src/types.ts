@@ -26,6 +26,7 @@ export interface CvSettings {
 export interface Profile {
   logoUrl?: string;
   siteTitle?: string;
+  snowfallEnabled?: boolean; // Snow over the public website, off unless switched on
   name: string;
   title: string;
   headline: string;

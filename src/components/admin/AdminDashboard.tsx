@@ -286,6 +286,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             data={displayData}
             onNavigateTab={(tab) => setActiveTab(tab)}
             onViewLive={onViewLive}
+            onRefresh={onRefresh}
+            showToast={showToast}
           />
         )}
 

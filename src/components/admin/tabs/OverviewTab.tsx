@@ -16,14 +16,17 @@ import {
   FileText
 } from 'lucide-react';
 import { PortfolioData } from '../../../types';
+import { SnowfallSetting } from '../SnowfallSetting';
 
 interface OverviewTabProps {
   data: PortfolioData;
   onNavigateTab: (tab: string) => void;
   onViewLive: () => void;
+  onRefresh: () => void;
+  showToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
-export const OverviewTab: React.FC<OverviewTabProps> = ({ data, onNavigateTab, onViewLive }) => {
+export const OverviewTab: React.FC<OverviewTabProps> = ({ data, onNavigateTab, onViewLive, onRefresh, showToast }) => {
   const unreadMessages = (data.messages || []).filter(m => !m.read).length;
 
   return (
@@ -55,6 +58,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ data, onNavigateTab, o
           </button>
         </div>
       </div>
+
+      <SnowfallSetting enabled={data.profile.snowfallEnabled === true} onRefresh={onRefresh} showToast={showToast} />
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

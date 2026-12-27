@@ -23,6 +23,7 @@ import { AchievementsSection } from './components/AchievementsSection';
 import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { ScrollToTop } from './components/ScrollToTop';
+import { Snowfall } from './components/Snowfall';
 import { AdminLogin } from './components/admin/AdminLogin';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { ScrollReveal } from './components/ScrollReveal';
@@ -451,6 +452,8 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 antialiased relative transition-colors duration-300" id="public-portfolio-root">
+      {data.profile.snowfallEnabled && <Snowfall darkMode={darkMode} />}
+
       {/* Main Navbar */}
       <Header
         profile={data.profile}
